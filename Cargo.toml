@@ -1,0 +1,25 @@
+[package]
+name = "roskva-agent"
+version = "0.1.0-rc.1"
+edition = "2024"
+authors = ["M. Amin Safavi"]
+license = "Apache-2.0"
+description = "Local ROS 2 telemetry agent with OTLP/HTTP export"
+repository = "https://github.com/MAminSFV/roskva"
+readme = "src/README.md"
+include = [
+    "/LICENSE", "/NOTICE", "/THIRD_PARTY_NOTICES.txt",
+    "/src/**/*.rs", "/src/README.md", "/tests/export_pipeline.rs", "/protocol/v1.ndjson", "/Cargo.lock",
+]
+# Keep publishing locked until the registry owner and release are approved.
+publish = false
+
+[dependencies]
+opentelemetry-proto = { version = "0.32", default-features = false, features = ["gen-tonic-messages", "trace", "logs", "metrics"] }
+prost = "0.14"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls-native-roots"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+getrandom = "0.3"
+ctrlc = { version = "3", features = ["termination"] }
+percent-encoding = "2"

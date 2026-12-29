@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<policy version="0.2.0"><enclaves>
+  <enclave path="/live/observer"><profiles><profile ns="/" node="observer">
+    <topics publish="ALLOW"><topic>/parameter_events</topic><topic>/rosout</topic></topics>
+    <topics subscribe="ALLOW"><topic>/rosout</topic><topic>/secure_wheel/ticks</topic><topic>/secure_wheel/add/_service_event</topic><topic>/wheel/probe_service/_service_event</topic></topics>
+    <topics subscribe="DENY"><topic>/access/private</topic></topics>
+    <services reply="ALLOW"><service>/*</service></services>
+  </profile></profiles></enclave>
+  <enclave path="/live/wheel"><profiles><profile ns="/" node="wheel">
+    <topics publish="ALLOW"><topic>/parameter_events</topic><topic>/rosout</topic><topic>/secure_wheel/last_tick</topic></topics>
+    <topics subscribe="ALLOW"><topic>/parameter_events</topic><topic>/secure_wheel/ticks</topic></topics>
+    <services reply="ALLOW"><service>/*</service></services>
+  </profile></profiles></enclave>
+  <enclave path="/live/driver"><profiles><profile ns="/" node="driver">
+    <topics publish="ALLOW"><topic>/parameter_events</topic><topic>/rosout</topic><topic>/secure_wheel/ticks</topic><topic>/secure_wheel/add/_service_event</topic><topic>/wheel/probe_service/_service_event</topic></topics>
+    <topics subscribe="ALLOW"><topic>/parameter_events</topic><topic>/secure_wheel/last_tick</topic></topics>
+    <services request="ALLOW"><service>/secure_wheel/add</service><service>/secure_wheel_cpp/_container/load_node</service><service>/wheel/probe_service</service><service>/wheel/probe_arm</service><service>/wheel/probe_witness</service></services>
+    <services reply="ALLOW"><service>/*</service></services>
+  </profile></profiles></enclave>
+</enclaves></policy>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<policy version="0.2.0"><enclaves>
+  <enclave path="/sealed/server"><profiles><profile ns="/" node="sealed_container">
+    <topics publish="ALLOW"><topic>/parameter_events</topic><topic>/rosout</topic><topic>/wheel/ticks</topic></topics>
+    <services reply="ALLOW"><service>/*</service></services>
+  </profile></profiles></enclave>
+  <enclave path="/sealed/client"><profiles><profile ns="/" node="sealed_referee">
+    <topics publish="ALLOW"><topic>/parameter_events</topic><topic>/rosout</topic></topics>
+    <topics subscribe="ALLOW"><topic>/wheel/ticks</topic></topics>
+    <topics subscribe="DENY"><topic>/wheel/private</topic></topics>
+    <services request="ALLOW"><service>/sealed_container/_container/list_nodes</service><service>/sealed_container/_container/load_node</service><service>/wheel/step</service></services>
+    <services reply="ALLOW"><service>/sealed_referee/get_type_description</service></services>
+  </profile></profiles></enclave>
+</enclaves></policy>

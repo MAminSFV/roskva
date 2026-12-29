@@ -1,0 +1,287 @@
+{
+  "os": "Linux-7.0.0-43-generic-aarch64-with-glibc2.43",
+  "cpu": "aarch64",
+  "runtime_profile": {
+    "host": {
+      "system": "Linux",
+      "cpu": "aarch64",
+      "userland": "ubuntu-26.04",
+      "os_release": "7.0.0-43-generic",
+      "distro": "lyrical"
+    },
+    "rmw": "rmw_fastrtps_cpp",
+    "rclcpp": "32.0.3",
+    "container": "6e1989c60fd0e31a886002added5e8bd39d3f94b8ccf3f26e0058bf1e0a6076b",
+    "stock": "0cc53c8f5d49002a029fb00cda816844c98d8c6229357d743f3b29b1c9a0888b",
+    "provider": "46c2f5e8b867917042c2376be28397bea8afbbee3d1d8181185cb72ae50b5606"
+  },
+  "executor": "multi-threaded",
+  "delivery": "intra",
+  "hashes": {
+    "container": "6e1989c60fd0e31a886002added5e8bd39d3f94b8ccf3f26e0058bf1e0a6076b",
+    "fixture": "d245e9542bb49e2bc7ff9632b24075543ae15305528fb6c1b42e6865e8c521fc",
+    "stock": "0cc53c8f5d49002a029fb00cda816844c98d8c6229357d743f3b29b1c9a0888b",
+    "provider": "46c2f5e8b867917042c2376be28397bea8afbbee3d1d8181185cb72ae50b5606"
+  },
+  "loaded_provider_verified": true,
+  "unchanged_hashes_verified": true,
+  "witness": "received=5 last=5 intra=true dispatches=6 body_ns=12090800 skipped_handler_ns=6229893 steady_resolution_ns=1 system_resolution_ns=1 steady_read_p99_ns=42 anchor_read_p99_ns=84 boundary_rows=226548052948,1795865194973231524,226548053281,226548136672,1795865194973315082,226548136756,1|226548722867,1795865194973901360,226548723075,226548729535,1795865194973907945,226548729660,1|226549285349,1795865194974463800,226549285516,226561390152,1795865194986568645,226561390360,1|226562204307,1795865194987382841,226562204598,226562211391,1795865194987389843,226562211516,1|226562712278,1795865194987890771,226562712487,226562717196,1795865194987895647,226562717321,1|227070537923,1795865195495716666,227070538465,227076789237,1795865195501967981,227076789821,0 timer_calls=15",
+  "spans": [
+    {
+      "name": "ros2.executor.dispatch",
+      "ros2.boundary": "ros2.executor.dispatch",
+      "ros2.kind": "subscription",
+      "ros2.runtime": "rclcpp",
+      "ros2.entity.instance": "3",
+      "ros2.delivery": "intra",
+      "ros2.entity": "/wheel/ticks",
+      "ros2.process.instance": "21138-1795865194604542972",
+      "ros2.invocation": "4",
+      "ros2.outcome": "unknown",
+      "start": 1795865194973229816,
+      "end": 1795865194973317000
+    },
+    {
+      "name": "ros2.executor.dispatch",
+      "ros2.boundary": "ros2.executor.dispatch",
+      "ros2.kind": "subscription",
+      "ros2.runtime": "rclcpp",
+      "ros2.entity.instance": "3",
+      "ros2.delivery": "intra",
+      "ros2.entity": "/wheel/ticks",
+      "ros2.process.instance": "21138-1795865194604542972",
+      "ros2.invocation": "7",
+      "ros2.outcome": "unknown",
+      "start": 1795865194973900902,
+      "end": 1795865194973908112
+    },
+    {
+      "name": "ros2.executor.dispatch",
+      "ros2.boundary": "ros2.executor.dispatch",
+      "ros2.kind": "subscription",
+      "ros2.runtime": "rclcpp",
+      "ros2.entity.instance": "3",
+      "ros2.delivery": "intra",
+      "ros2.entity": "/wheel/ticks",
+      "ros2.process.instance": "21138-1795865194604542972",
+      "ros2.invocation": "10",
+      "ros2.outcome": "unknown",
+      "start": 1795865194974463425,
+      "end": 1795865194986569353
+    },
+    {
+      "name": "ros2.executor.dispatch",
+      "ros2.boundary": "ros2.executor.dispatch",
+      "ros2.kind": "subscription",
+      "ros2.runtime": "rclcpp",
+      "ros2.entity.instance": "3",
+      "ros2.delivery": "intra",
+      "ros2.entity": "/wheel/ticks",
+      "ros2.process.instance": "21138-1795865194604542972",
+      "ros2.invocation": "13",
+      "ros2.outcome": "unknown",
+      "start": 1795865194987382341,
+      "end": 1795865194987389967
+    },
+    {
+      "name": "ros2.executor.dispatch",
+      "ros2.boundary": "ros2.executor.dispatch",
+      "ros2.kind": "subscription",
+      "ros2.runtime": "rclcpp",
+      "ros2.entity.instance": "3",
+      "ros2.delivery": "intra",
+      "ros2.entity": "/wheel/ticks",
+      "ros2.process.instance": "21138-1795865194604542972",
+      "ros2.invocation": "16",
+      "ros2.outcome": "unknown",
+      "start": 1795865194987890438,
+      "end": 1795865194987895814
+    },
+    {
+      "name": "ros2.executor.dispatch",
+      "ros2.boundary": "ros2.executor.dispatch",
+      "ros2.kind": "subscription",
+      "ros2.runtime": "rclcpp",
+      "ros2.entity.instance": "3",
+      "ros2.delivery": "intra",
+      "ros2.entity": "/wheel/ticks",
+      "ros2.process.instance": "21138-1795865194604542972",
+      "ros2.invocation": "25",
+      "ros2.outcome": "unknown",
+      "start": 1795865195495714999,
+      "end": 1795865195501969105
+    }
+  ],
+  "histogram_count": 6,
+  "duration_lower_bounds": {
+    "callable_body_ns": 12090800,
+    "skipped_handler_ns": 6229893
+  },
+  "timer_sample": {
+    "name": "ros2.executor.dispatch",
+    "ros2.boundary": "ros2.executor.dispatch",
+    "ros2.kind": "timer",
+    "ros2.runtime": "rclcpp",
+    "ros2.entity.instance": "5",
+    "ros2.delivery": "local",
+    "ros2.entity": "",
+    "ros2.process.instance": "21138-1795865194604542972",
+    "ros2.invocation": "18",
+    "ros2.outcome": "unknown",
+    "start": 1795865195062176611,
+    "end": 1795865195062246083
+  },
+  "service_sample": {
+    "name": "ros2.executor.dispatch",
+    "ros2.boundary": "ros2.executor.dispatch",
+    "ros2.kind": "service",
+    "ros2.runtime": "rclcpp",
+    "ros2.entity.instance": "4",
+    "ros2.delivery": "rmw",
+    "ros2.entity": "/wheel/state",
+    "ros2.process.instance": "21138-1795865194604542972",
+    "ros2.invocation": "5",
+    "ros2.outcome": "unknown",
+    "start": 1795865194973563254,
+    "end": 1795865194973613264
+  },
+  "outer_timing": {
+    "limits": {
+      "max_error_ns": 250000,
+      "max_clock_uncertainty_ns": 25000
+    },
+    "verdict": "pass",
+    "failures": [],
+    "uncertainties": [],
+    "dispatches": [
+      {
+        "step": 1,
+        "invocation": "4",
+        "callable_count": 1,
+        "witness_duration_ns": 83808,
+        "absolute_error_bounds_ns": {
+          "duration": [
+            3374,
+            3378
+          ],
+          "start": [
+            1373,
+            1710
+          ],
+          "end": [
+            1832,
+            1920
+          ]
+        }
+      },
+      {
+        "step": 2,
+        "invocation": "7",
+        "callable_count": 1,
+        "witness_duration_ns": 6793,
+        "absolute_error_bounds_ns": {
+          "duration": [
+            415,
+            419
+          ],
+          "start": [
+            248,
+            460
+          ],
+          "end": [
+            40,
+            169
+          ]
+        }
+      },
+      {
+        "step": 3,
+        "invocation": "10",
+        "callable_count": 1,
+        "witness_duration_ns": 12105011,
+        "absolute_error_bounds_ns": {
+          "duration": [
+            915,
+            919
+          ],
+          "start": [
+            206,
+            377
+          ],
+          "end": [
+            498,
+            710
+          ]
+        }
+      },
+      {
+        "step": 4,
+        "invocation": "13",
+        "callable_count": 1,
+        "witness_duration_ns": 7209,
+        "absolute_error_bounds_ns": {
+          "duration": [
+            415,
+            419
+          ],
+          "start": [
+            207,
+            502
+          ],
+          "end": [
+            0,
+            126
+          ]
+        }
+      },
+      {
+        "step": 5,
+        "invocation": "16",
+        "callable_count": 1,
+        "witness_duration_ns": 5043,
+        "absolute_error_bounds_ns": {
+          "duration": [
+            331,
+            335
+          ],
+          "start": [
+            122,
+            335
+          ],
+          "end": [
+            40,
+            169
+          ]
+        }
+      },
+      {
+        "step": 6,
+        "invocation": "25",
+        "callable_count": 0,
+        "witness_duration_ns": 6251898,
+        "absolute_error_bounds_ns": {
+          "duration": [
+            2206,
+            2210
+          ],
+          "start": [
+            1123,
+            1669
+          ],
+          "end": [
+            538,
+            1126
+          ]
+        }
+      }
+    ],
+    "calibration": {
+      "steady_resolution_ns": 1,
+      "system_resolution_ns": 1,
+      "steady_read_p99_ns": 42,
+      "anchor_read_p99_ns": 84
+    },
+    "limits_sha256": "05d78a849ae007ebfc41cce5e7db0ef6cc476b58e7d94e1bce461ab03712e493"
+  },
+  "run_manifest": "multi-threaded-intra.manifest.json"
+}

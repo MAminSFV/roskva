@@ -1,0 +1,83 @@
+name: Lyrical Docker drop-in acceptance
+on:
+  workflow_dispatch:
+    inputs:
+      retain_inputs:
+        description: Keep both sealed Docker input archives for one day for local replay (about 520 MB total)
+        type: boolean
+        default: false
+  workflow_call:
+permissions:
+  contents: read
+
+jobs:
+  accept:
+    name: Drop-in / ${{ matrix.cpu }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {cpu: amd64, runner: ubuntu-24.04}
+          - {cpu: arm64, runner: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.runner }}
+    # One build and three isolated trials on the same native runner.
+    timeout-minutes: 300
+    env:
+      CPU: ${{ matrix.cpu }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: cargo build --locked --release
+      - name: Build operator image and separate maintainer toolchain
+        run: |
+          docker build --target runtime -t roskva-runtime qualification/docker
+          docker build --target builder -t roskva-builder qualification/docker
+      - name: Build unchanged stock wheel and candidate archives
+        id: seal
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/dropin"
+          triple=$(rustc -vV | sed -n 's/^host: //p')
+          docker run --rm --entrypoint bash -e MAKEFLAGS=-j2 -e CMAKE_BUILD_PARALLEL_LEVEL=2 \
+            -v "$PWD:/src:ro" -v "$PWD/target:/cargo:ro" -v "$RUNNER_TEMP/dropin:/artifacts" \
+            roskva-builder /src/qualification/docker/build.sh "$triple"
+          cd "$RUNNER_TEMP/dropin"
+          docker image inspect roskva-runtime > runtime-image.json
+          docker save roskva-runtime | gzip -1 > runtime.tar.gz
+          sha256sum *.zip wheel.tar.gz librclcpp.so stock.sha256 runtime.tar.gz > SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: inputs.retain_inputs
+        with:
+          name: docker-inputs-${{ matrix.cpu }}
+          path: ${{ runner.temp }}/dropin
+          compression-level: 0
+          retention-days: 1
+      # Every middleware runs after a successful build, even if a sibling fails.
+      - name: Test Fast DDS
+        if: ${{ !cancelled() && steps.seal.outcome == 'success' }}
+        timeout-minutes: 60
+        env:
+          RMW_IMPLEMENTATION: rmw_fastrtps_cpp
+        run: bash qualification/docker/accept.sh
+      - name: Test Cyclone DDS
+        if: ${{ !cancelled() && steps.seal.outcome == 'success' }}
+        timeout-minutes: 60
+        env:
+          RMW_IMPLEMENTATION: rmw_cyclonedds_cpp
+        run: bash qualification/docker/accept.sh
+      - name: Test Zenoh
+        if: ${{ !cancelled() && steps.seal.outcome == 'success' }}
+        timeout-minutes: 60
+        env:
+          RMW_IMPLEMENTATION: rmw_zenoh_cpp
+        run: bash qualification/docker/accept.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: dropin-${{ matrix.cpu }}
+          path: |
+            results/
+            !results/*/python/product/
+          if-no-files-found: error
+          retention-days: 3

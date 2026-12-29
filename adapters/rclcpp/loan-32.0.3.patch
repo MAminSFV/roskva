@@ -1,0 +1,15 @@
+diff --git a/rclcpp/src/rclcpp/executor.cpp b/rclcpp/src/rclcpp/executor.cpp
+--- a/rclcpp/src/rclcpp/executor.cpp
++++ b/rclcpp/src/rclcpp/executor.cpp
+@@ -588,7 +599,10 @@ Executor::execute_subscription(const rclcpp::SubscriptionBase::SharedPtr & subsc
+               }
+               return true;
+             },
+-            [&]() {subscription->handle_loaned_message(loaned_msg, message_info);});
++            [&]() {
++              roskva_native::Dispatch capture("subscription", subscription->get_topic_name(), "rmw", subscription);
++              subscription->handle_loaned_message(loaned_msg, message_info);
++            });
+           if (nullptr != loaned_msg) {
+             rcl_ret_t ret = rcl_return_loaned_message_from_subscription(
+               subscription->get_subscription_handle().get(), loaned_msg);

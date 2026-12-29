@@ -1,0 +1,7 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 M. Amin Safavi
+# SPDX-License-Identifier: Apache-2.0
+from roskva_cli.main import entrypoint
+
+if __name__ == "__main__":
+    raise SystemExit(entrypoint())

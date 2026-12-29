@@ -1,0 +1,4 @@
+self-hosted-runner:
+  labels:
+    - ros2-lyrical-windows11-x64
+    - ros2-lyrical-macos-signed-x64

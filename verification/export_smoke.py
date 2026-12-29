@@ -1,0 +1,1 @@
+../qualification/export_smoke.py

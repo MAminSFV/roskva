@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>roskva_startup_fixture</name>
+  <version>0.1.0</version>
+  <description>Independent service and post-start exception witness for native launcher qualification</description>
+  <maintainer email="39574137+MAminSFV@users.noreply.github.com">M. Amin Safavi</maintainer>
+  <license>Apache-2.0</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <depend>rclcpp</depend>
+  <depend>rclcpp_components</depend>
+  <depend>std_srvs</depend>
+  <export><build_type>ament_cmake</build_type></export>
+</package>

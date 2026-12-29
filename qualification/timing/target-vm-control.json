@@ -1,0 +1,18 @@
+{
+  "classification": "vm-control",
+  "target": "Disposable Ubuntu 26.04 ARM64 native guest",
+  "hardware": "Two virtual CPUs on an ARM64 virtualization host",
+  "scheduler_load": "Ordinary Linux SCHED_OTHER, shared VM, no other requested qualification workloads",
+  "topology": "One local Collector debug pipeline, synthetic 100 Hz rclpy wheel, loopback OTLP fault relay",
+  "rmw": "rmw_fastrtps_cpp",
+  "domain": 139,
+  "repetitions": 1,
+  "interfaces": ["lo"],
+  "sample_ms": 50,
+  "max_sample_gap_ms": 300,
+  "fault_delay_ms": 900,
+  "outage_ms": 2000,
+  "export_drain_ms": 1800,
+  "deployment_config_sha256": null,
+  "budgets": null
+}

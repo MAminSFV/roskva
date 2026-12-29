@@ -1,0 +1,19 @@
+{
+  "services": {
+    "collector": {
+      "image": "otel/opentelemetry-collector@sha256:580cc87f5ea6c9e3969c37f3c5394b7a8385abb8189df0ddc63b9575a00f52fc"
+    },
+    "loki": {
+      "image": "grafana/loki@sha256:4c431d2e6b9b38718694b31c5d56be7c80dc69c513215fde1aeb5b02cd4e2665"
+    },
+    "tempo": {
+      "image": "grafana/tempo@sha256:3cbb1b4eae79b158d25006d88abadb1f87ef98f8a902cd54c3bdffff78ea6cda"
+    },
+    "mimir": {
+      "image": "grafana/mimir@sha256:85f55510e0d348140db06566659193a96bf2b2695205d44fc1092092b937e9a0"
+    },
+    "grafana": {
+      "image": "grafana/grafana@sha256:6ac590e7cabc2fbe8d7b8fc1ce9c9f0582177b334e0df9c927ebd9670469440f"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+Roskva
+Copyright 2026 M. Amin Safavi
+
+Original project code and documentation are licensed under the Apache License,
+Version 2.0. Third-party components retain their own copyrights and licenses.
+See THIRD_PARTY_NOTICES.txt for Rust dependencies in agent distributions.

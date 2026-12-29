@@ -1,0 +1,7 @@
+The optional Roskva companion includes a modified build of ROS 2 rclcpp
+from https://github.com/ros2/rclcpp under Apache-2.0 (see LICENSE.rclcpp).
+Upstream copyright notices remain in the source files.
+
+M. Amin Safavi modified the build and executor dispatch paths to add callback
+recording and loaned-message handling. These modifications and the added
+recorder and timer code are licensed under Apache-2.0.

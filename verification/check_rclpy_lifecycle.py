@@ -1,0 +1,1 @@
+../qualification/check_rclpy_lifecycle.py

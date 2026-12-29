@@ -1,0 +1,111 @@
+name: Native AMD64 Lyrical userlands
+on:
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+
+jobs:
+  install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: ubuntu-noble
+            os: ubuntu
+            version: '24.04'
+            image: ubuntu@sha256:9a04f13b3f80ef056361e30868593b1cfd2279fe19e4081cb93a90bf56819d6a
+    env:
+      IMAGE: ${{ matrix.image }}
+      TARGET_OS: ${{ matrix.os }}
+      TARGET_VERSION: ${{ matrix.version }}
+      SCOPE: ${{ matrix.label }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Build and seal the candidate
+        run: |
+          test "$(uname -m)" = x86_64
+          cargo build --locked --release
+          python3 verification/package.py --native-target x86_64-unknown-linux-gnu --output "$RUNNER_TEMP/archives"
+          mkdir results
+          cp "$RUNNER_TEMP"/archives/*.zip results/
+          (cd results && sha256sum *.zip > archive.sha256)
+          uname -a > results/native-host.txt
+      - name: Install locked ROS dependencies
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo install -d -o "$(id -un)" /trial/project
+          cp qualification/userland/lyrical-amd64/pixi.{toml,lock} /trial/project/
+          gh release download v0.83.0 --repo prefix-dev/pixi --pattern pixi-x86_64-unknown-linux-musl.tar.gz --dir "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP"
+          echo '064f371e692aaa3400ac581c89da2843c91437f20c2d9155395a5d0037f33551  pixi-x86_64-unknown-linux-musl.tar.gz' | sha256sum -c -
+          tar xzf pixi-x86_64-unknown-linux-musl.tar.gz pixi
+          ./pixi install --locked --manifest-path /trial/project/pixi.toml
+      - name: Exercise installed observer and strict callback activation
+        id: runtime
+        run: |
+          docker pull --platform linux/amd64 "$IMAGE"
+          docker image inspect "$IMAGE" > results/image.json
+          bash qualification/userland/lyrical-amd64/run.sh observer
+      - name: Exercise ordinary, strict and rollback launches
+        if: ${{ !cancelled() && steps.runtime.outcome != 'skipped' }}
+        run: bash qualification/userland/lyrical-amd64/run.sh rollback
+      - name: Decode both OTLP captures
+        if: ${{ !cancelled() && steps.runtime.outcome != 'skipped' }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/audit"
+          "$RUNNER_TEMP/audit/bin/pip" install opentelemetry-proto==1.45.2
+          rc=0
+          "$RUNNER_TEMP/audit/bin/python" qualification/check_ros_userland.py results/observer --out results/observer-audit.json || rc=1
+          "$RUNNER_TEMP/audit/bin/python" qualification/check_ros_userland.py results/rollback --automatic-profile --out results/rollback-audit.json || rc=1
+          exit "$rc"
+      - name: Prepare pure Python OTLP decoder for the ROS interpreter
+        id: witness
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
+        run: |
+          "$RUNNER_TEMP/audit/bin/python" -m pip install --target "$RUNNER_TEMP/witness" --only-binary=:all: --platform any opentelemetry-proto==1.45.2
+      - name: Qualify clock provenance and service sampling
+        if: ${{ !cancelled() && steps.witness.outcome == 'success' }}
+        run: bash qualification/userland/lyrical-amd64/run.sh clock
+      - name: Qualify two robot scopes with duplicate local names
+        if: ${{ !cancelled() && steps.witness.outcome == 'success' }}
+        run: bash qualification/userland/lyrical-amd64/run.sh scopes
+      - name: Exercise ten launch and callback fault cases on the installed archive
+        if: ${{ !cancelled() && steps.witness.outcome == 'success' }}
+        run: bash qualification/userland/lyrical-amd64/run.sh startup
+      - name: Exercise coroutine completion and cancellation on both executors
+        if: ${{ !cancelled() && steps.witness.outcome == 'success' }}
+        run: bash qualification/userland/lyrical-amd64/run.sh async
+      - name: Replay lifecycle witnesses against the sealed archive
+        if: ${{ !cancelled() && steps.witness.outcome == 'success' }}
+        run: |
+          "$RUNNER_TEMP/audit/bin/python" qualification/check_rclpy_lifecycle.py \
+            --archive "$RUNNER_TEMP/archives/roskva-linux-x86_64.zip" \
+            --startup results/startup --async-trial results/async --out results/lifecycle-audit.json
+      - name: Compare free-running stock and strict SIGTERM shutdown
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
+        run: bash qualification/userland/lyrical-amd64/run.sh sigterm
+      - name: Compare SIGTERM at controlled stock and strict executor locations
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
+        run: |
+          bash qualification/userland/lyrical-amd64/run.sh controlled-sigterm
+          python3 qualification/ros_userland_shutdown_audit.py results/controlled-sigterm --out results/shutdown-audit.json
+      - name: Query the live wheel through Grafana, Loki, Tempo and Mimir
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
+        run: bash qualification/userland/lyrical-amd64/lgtm.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          retention-days: 3
+          name: native-amd64-${{ matrix.label }}
+          path: |
+            results/
+            !results/observer/package/
+            !results/rollback/product/
+            !results/sigterm/product/
+            !results/controlled-sigterm/product/

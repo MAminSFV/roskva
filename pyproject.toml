@@ -1,0 +1,32 @@
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "roskva"
+dynamic = ["version"]
+authors = [{ name = "M. Amin Safavi" }]
+maintainers = [{ name = "M. Amin Safavi", email = "39574137+MAminSFV@users.noreply.github.com" }]
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.txt"]
+description = "Observe ROS 2 Lyrical with a bundled native OpenTelemetry agent"
+readme = "deployment/python/README.md"
+requires-python = ">=3.11"
+
+[project.urls]
+Repository = "https://github.com/MAminSFV/roskva"
+
+[project.scripts]
+roskva = "roskva:main"
+
+[tool.hatch.version]
+source = "code"
+path = "deployment/versions.py"
+expression = "python_version(version())"
+
+[tool.hatch.build.hooks.custom]
+path = "deployment/python/hatch_build.py"
+
+[tool.hatch.build.targets.wheel]
+# The hook supplies the exact operator inventory, never a checkout-wide glob.
+bypass-selection = true

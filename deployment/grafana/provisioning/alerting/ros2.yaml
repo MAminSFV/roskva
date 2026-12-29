@@ -1,0 +1,80 @@
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: Roskva · ROS 2 observation
+    folder: ROS 2
+    interval: 10s
+    rules:
+      - uid: ros2-late-timer
+        title: ROS timer missed its configured deadline
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: warning}
+        annotations:
+          __dashboardUid__: ros2-observation
+          __panelId__: "14"
+          summary: 'Late completion in {{ $labels.ros2_scope }} on {{ $labels.instance }}'
+          description: 'Compare start delay with release-to-finish latency and inspect timer spans for this boundary.'
+        data:
+          - refId: A
+            relativeTimeRange: {from: 120, to: 0}
+            datasourceUid: mimir
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: 'increase(ros2_timer_deadline_misses{ros2_scope!=""}[2m])'
+          - &positive
+            refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: math
+              expression: '$A > 0'
+              datasource: {type: __expr__, uid: __expr__}
+      - uid: ros2-collection-loss
+        title: ROS telemetry collection or export loss
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: warning}
+        annotations:
+          __dashboardUid__: ros2-observation
+          __panelId__: "5"
+          summary: '{{ $labels.reason }} in {{ $labels.ros2_scope }} on {{ $labels.instance }}'
+          description: 'Check local agent status, queue pressure and collector delivery. Sampling is excluded.'
+        data:
+          - refId: A
+            relativeTimeRange: {from: 120, to: 0}
+            datasourceUid: mimir
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: 'increase(ros2_collection_events{ros2_scope!="",reason=~"input_full|producer_queue_full|producer_invalid_record|native_capture_loss|log_buffer_full|span_buffer_full|export_failed|export_partial"}[2m])'
+          - *positive
+      - uid: ros2-topic-coverage
+        title: ROS topic coverage degraded
+        condition: B
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: warning}
+        annotations:
+          __dashboardUid__: ros2-observation
+          __panelId__: "12"
+          summary: 'Limited coverage for {{ $labels.ros2_topic }} in {{ $labels.ros2_scope }}'
+          description: 'Compare matched and visible publishers. Check QoS and observer permissions.'
+        data:
+          - refId: A
+            relativeTimeRange: {from: 120, to: 0}
+            datasourceUid: mimir
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: '((ros2_topic_coverage{ros2_scope!=""} == bool 2) + (ros2_topic_coverage{ros2_scope!=""} == bool 3)) and (time() - timestamp(ros2_topic_coverage) < 45)'
+          - *positive

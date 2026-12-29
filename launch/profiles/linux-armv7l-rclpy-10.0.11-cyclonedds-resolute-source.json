@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "provider": "rclpy-standard",
+  "distro": "lyrical",
+  "os": "Linux",
+  "cpu": "armv7l",
+  "rmw": "rmw_cyclonedds_cpp",
+  "interpreter": "cpython-314",
+  "python": "3.14.4",
+  "rclpy": "10.0.11",
+  "executors_sha256": "eb218876015a34c3ae40d0dfbe3b5e7a5bcb60cf8eb0ba9e5145ad15326f89d4",
+  "extension_sha256": "6aacfa6382afede47602358f6d0f6cbaa83cfea83e8fac55ce261e5f3f9ce230"
+}

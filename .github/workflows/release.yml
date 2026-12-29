@@ -1,0 +1,128 @@
+name: Build and promote Roskva
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a reviewed tag after both native builds and full ROS acceptance
+        type: boolean
+        required: true
+        default: false
+      rc_review:
+        description: RC only · Base64 of the completed public AI-assisted review
+        type: string
+      rc_approval:
+        description: RC only · Maintainer types approve followed by a space and the review SHA-256
+        type: string
+      timing_receipt:
+        description: Base64 of the independent V5 replay receipt for both architectures (stable only)
+        type: string
+      timing_signature:
+        description: Base64 of the detached reviewer signature (stable only)
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Require a tag when publication is requested
+        if: ${{ inputs.publish && github.ref_type != 'tag' }}
+        run: echo "Select the existing version tag for publication" >&2 && exit 1
+      - name: Validate the selected release and package versions
+        shell: bash
+        run: |
+          tag=$(python3 deployment/versions.py tag)
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "$tag" ]]; then
+            echo "Selected tag must match $tag" >&2
+            exit 1
+          fi
+          echo "Release $tag · Python $(python3 deployment/versions.py python) · Debian $(python3 deployment/versions.py debian)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Check publication policy before acceptance
+        if: ${{ inputs.publish }}
+        env:
+          RC_REVIEW: ${{ inputs.rc_review }}
+          RC_APPROVAL: ${{ inputs.rc_approval }}
+          TIMING_RECEIPT: ${{ inputs.timing_receipt }}
+          TIMING_SIGNATURE: ${{ inputs.timing_signature }}
+        run: python3 deployment/rc_review.py preflight
+
+  acceptance:
+    needs: preflight
+    if: ${{ inputs.publish && github.ref_type == 'tag' }}
+    uses: ./.github/workflows/verify.yml
+
+  build:
+    needs: preflight
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: amd64, runner: ubuntu-24.04}
+          - {arch: arm64, runner: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: bash deployment/ci-tool.sh just
+      - run: just verify
+      - run: just release
+      - name: Verify the package set before transfer
+        working-directory: dist/release/${{ matrix.arch }}
+        run: sha256sum --check SHA256SUMS
+      - name: Record interim scope
+        if: ${{ !inputs.publish }}
+        run: echo 'Observer-only pilot candidate. No callback or timing qualification is claimed.' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: verified-${{ matrix.arch }}
+          path: |
+            dist/release/${{ matrix.arch }}/roskva-runtime-*.zip
+            dist/release/${{ matrix.arch }}/roskva-work-kit-*.zip
+            dist/release/${{ matrix.arch }}/ros-lyrical-roskva-agent_*.deb
+            dist/release/${{ matrix.arch }}/*-runtime.spdx.json
+            dist/release/${{ matrix.arch }}/*-provenance.json
+            dist/release/${{ matrix.arch }}/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 6
+
+  promote:
+    needs: [build, acceptance]
+    if: ${{ inputs.publish && github.ref_type == 'tag' && needs.build.result == 'success' && needs.acceptance.result == 'success' }}
+    runs-on: ubuntu-24.04
+    environment: release
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: bash deployment/ci-tool.sh cosign
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: verified-*
+          path: inputs
+      - name: Verify, sign and publish the exact tested artifacts
+        env:
+          RC_REVIEW: ${{ inputs.rc_review }}
+          RC_APPROVAL: ${{ inputs.rc_approval }}
+          GH_TOKEN: ${{ github.token }}
+          DOCKER_ACCEPTANCE: ${{ needs.acceptance.result }}
+          TIMING_RECEIPT: ${{ inputs.timing_receipt }}
+          TIMING_SIGNATURE: ${{ inputs.timing_signature }}
+          TIMING_REVIEW_KEY: ${{ vars.TIMING_REVIEW_KEY }}
+        run: bash deployment/promote.sh

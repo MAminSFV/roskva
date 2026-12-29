@@ -1,0 +1,7 @@
+{"type":"graph","nodes":2,"publishers":2,"subscriptions":1,"version":1}
+{"type":"topic","topic":"/wheel/ticks","count":-1,"coverage":"unknown"}
+{"type":"log","body":"wheel","logger":"wheel","severity":20,"stamp_ns":-1,"clock":"unknown","file":null}
+{"type":"service","service":"/wheel/step","gid":"00112233","sequence":-4,"phase":"sent","stamp_ns":1,"clock":"unix","epoch":1}
+{"type":"callback","boundary":"invoke","runtime":"rclpy","kind":"timer","entity":"timer#1","process":"41-ab12","invocation":1,"duration_ns":20,"outcome":"ok"}
+{"type":"callback","boundary":"invoke","runtime":"rclpy","kind":"timer","entity":"timer#1","process":"41-ab12","invocation":"1","duration_ns":20,"timer":{"start_delay_ns":10,"period_ns":50},"outcome":"ok"}
+{"type":"health","reason":"producer_queue_full"}

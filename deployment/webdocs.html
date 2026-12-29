@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>Roskva · Documentation</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d8175'/%3E%3Cpath d='M4 16h6l3-8 5 16 4-8h6' fill='none' stroke='white' stroke-width='3'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:light;--paper:#fff;--panel:#f7f9fa;--ink:#14252e;--body:#405361;--muted:#60727e;--line:#dfe6e9;--soft:#e2f5ef;--teal:#007664;--accent:#067869;--top:70px;--rail:258px;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+:root[data-mode=dark]{color-scheme:dark;--paper:#101a22;--panel:#13212b;--ink:#eff6fb;--body:#cfdae2;--muted:#a0b1bc;--line:#2a404b;--soft:#153b39;--teal:#62dfc6;--accent:#0b7668}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--body);font:16px/1.68 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+article{scroll-margin-top:calc(var(--top) + 100px)}
+h1,h2,h3,strong{color:var(--ink)}h1,h2,h3{letter-spacing:-.035em;line-height:1.2;margin:0}h1{font-size:clamp(34px,3.5vw,48px);margin-bottom:17px}h2{font-size:26px;margin:36px 0 14px}p{margin:0 0 18px}a{color:var(--teal);text-underline-offset:3px}button,input{font:inherit;color:inherit}button{background:none;border:none;cursor:pointer;padding:0}a,button{-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid #1cbfa5;outline-offset:3px}
+.icon{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:middle}
+header{height:var(--top);background:var(--paper);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+nav a,.brand,header a,.pager a,.action{text-decoration:none}
+.head,.brand,.tools,.head a,.find,.bar,.bar button,nav a,.action,.breadcrumb,.pager a,.searchbox,.menuhead{display:flex;align-items:center;gap:10px}
+.head,.layout{max-width:1510px;margin:auto}
+.head{height:100%;padding:0 36px;justify-content:space-between;gap:32px}
+.brand{font-size:18px;font-weight:730;letter-spacing:-.6px;color:var(--ink);white-space:nowrap}
+.mark{width:36px;height:36px}.brand small{font-size:15px;letter-spacing:-.15px;font-weight:500;color:var(--muted);border-left:1px solid var(--line);padding-left:16px;margin-left:6px}
+.tools{gap:22px}.tools a{font-size:14px;font-weight:550;color:var(--body);gap:5px}.tools a:hover,nav a:hover,.pager a:hover{color:var(--teal)}
+.tools button,.menuhead button,#menu{line-height:1}.find{background:var(--panel);border:1px solid var(--line);border-radius:8px;height:38px;padding:0 11px;font-size:14px;width:clamp(230px,28vw,420px);color:var(--muted)}
+kbd{font:12px/1.55 var(--mono);border-radius:4px;padding:0 5px;border:1px solid var(--line);background:var(--paper);margin-left:auto;color:var(--muted)}
+.layout{display:grid;grid-template-columns:var(--rail) minmax(0,1fr)}
+aside{background:var(--panel);border-right:1px solid var(--line);height:calc(100dvh - var(--top));position:sticky;top:var(--top);padding:27px 17px 18px;display:flex;flex-direction:column;overflow:auto}
+nav h3{font-size:11px;letter-spacing:1.3px;text-transform:uppercase;font-weight:650;color:var(--muted);margin:12px 14px}
+nav h3:not(:first-child){margin-top:32px}nav a{font-size:14px;font-weight:500;color:var(--body);min-height:39px;margin:2px 0;padding:7px 13px;gap:12px;border-radius:7px}
+nav .icon{width:17px;height:17px}nav a[aria-current]{background:var(--soft);color:var(--teal);font-weight:650}
+.release{margin-top:auto;padding:34px 12px 0;font:12px var(--mono);color:var(--muted)}.release div{padding-top:18px;border-top:1px solid var(--line)}
+main{width:100%;max-width:1028px;margin:0 auto;padding:38px clamp(36px,6vw,94px) 68px;min-width:0}
+.breadcrumb{font-size:13px;color:var(--muted);margin-bottom:28px}.breadcrumb .icon{width:15px;height:15px}.breadcrumb b{font-weight:550;color:var(--teal)}
+.intro{position:relative;isolation:isolate;padding:10px 0 34px;margin-bottom:30px;border-bottom:1px solid var(--line)}
+.intro p{max-width:55%;font-size:17px;line-height:1.62;margin-bottom:22px}
+.action{display:inline-flex;border-radius:7px;padding:10px 16px;gap:14px;background:var(--accent);font-size:14px;color:white;font-weight:600}
+.action:hover{background:#035f55}.action .icon{width:17px}
+.rover{position:absolute;width:44%;max-height:255px;right:-8px;top:45%;transform:translateY(-50%);z-index:-1}
+.snippet{background:#11232f;border:1px solid #243742;border-radius:11px;overflow:hidden;margin:18px 0 23px;color:#e6f1f5}
+.bar{height:42px;font:12px var(--mono);padding:0 18px;background:#1b303c;justify-content:space-between;border-bottom:1px solid #2b414e;color:#c4d5de}
+.bar span:before{content:">_";font-weight:bold;color:#71dbc1;letter-spacing:-2px;margin-right:11px}
+.bar button{font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;gap:6px;padding:5px 0}.bar button:hover{color:white}.bar .icon{width:15px;height:15px}
+pre{overflow:auto;margin:0;padding:17px 22px 19px;line-height:1.85;font-size:14px;tab-size:2}
+code{font-family:var(--mono)}pre code span{color:#72e0c5}
+:not(pre)>code{padding:.12em .32em;font-size:.88em;border-radius:4px;background:var(--panel);border:1px solid var(--line);color:var(--teal);overflow-wrap:anywhere}
+.table{border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:20px}table{width:100%;border-collapse:collapse;text-align:left;font-size:14px;line-height:1.65}th,td{padding:13px 16px;vertical-align:top}th{background:var(--panel);color:var(--ink)}td{border-top:1px solid var(--line)}td:first-child{width:34%;font-weight:600;color:var(--ink)}
+.pager{display:flex;justify-content:space-between;gap:20px;margin-top:42px;padding-top:20px;border-top:1px solid var(--line)}
+.pager a{font-size:14px;font-weight:600;color:var(--body)}.pager small{display:block;font-size:12px;color:var(--muted);font-weight:400}.pager .next{margin-left:auto;text-align:right}
+dialog{border:1px solid var(--line);color:var(--body);background:var(--paper);border-radius:14px;width:min(600px,94vw);padding:0;top:12vh;margin:0 auto;box-shadow:0 20px 60px #00141c40}
+dialog::backdrop,#shade{background:#081d2b66}.searchbox{padding:16px 20px;border-bottom:1px solid var(--line)}.searchbox input{flex:1;width:0;border:0;outline:0;background:transparent}
+#results{max-height:58vh;overflow:auto;padding:8px}#results a{display:block;padding:10px 14px;border-radius:7px;text-decoration:none;line-height:1.55;font-size:14px}
+#results small{font-size:13px;color:var(--body);display:block;overflow-wrap:anywhere}#results a[aria-selected=true]{background:var(--soft)}#results p{margin:15px}
+#menu,.menuhead,#shade,[hidden]{display:none!important}
+@media(min-width:1511px){aside{border-left:1px solid var(--line)}}
+@media(max-width:1020px){:root{--rail:227px}aside{padding-inline:11px}.head{padding:0 22px;gap:20px}.tools{gap:13px}.brand small{display:none}.intro p{font-size:16px;max-width:61%}.rover{width:40%}main{padding:28px 32px}}
+@media(max-width:780px){:root{--top:58px}#menu,.menuhead{display:flex!important}.head{padding:0 16px;gap:12px}.brand{font-size:16px;gap:7px}.mark{width:30px;height:30px}.layout{display:block}.find{width:auto;border:0;background:none;padding:0;margin-left:auto;color:var(--body)}.find span,.find kbd,.tools a{display:none}aside{position:fixed;inset:0 auto 0 0;z-index:10;width:min(300px,86vw);display:none;height:100dvh;padding:16px}body.menu aside,body.menu #shade{display:flex!important}#shade{position:fixed;inset:0;z-index:9}body.menu{overflow:hidden}.menuhead{justify-content:space-between;padding:0 12px 18px}main{padding:24px}.breadcrumb{margin-bottom:20px}.intro{padding-top:0}.pager{gap:8px}.pager a{font-size:13px}pre{font-size:13px;padding:14px 16px}.table{overflow:auto}td,th{padding:10px;min-width:120px}}
+@media(max-width:560px){
+  table,tbody,tr,td{display:block}thead{display:none}td:first-child{width:auto;padding-bottom:2px}
+  td+td{border:none;padding-top:3px}td{padding:14px}tr:first-child td:first-child{border:none}
+  main{padding:20px}body{font-size:15px}.intro p{max-width:none}.rover{position:static;display:block;transform:none;margin:0 auto 12px;width:215px}.intro{padding-bottom:24px}.intro h1{font-size:34px}.intro p{margin-bottom:18px}h2{font-size:23px;margin-top:26px}.pager .icon{width:14px}.pager a{gap:4px}.breadcrumb{margin-bottom:10px}.snippet{margin:14px 0 18px}}
+@media print{header,aside,.breadcrumb,.pager,.action,.bar button,dialog,.rover{display:none!important}article[hidden]{display:block!important}.layout{display:block}main{padding:0;max-width:none}article{break-before:page}article:first-child{break-before:auto}pre{white-space:pre-wrap;overflow-wrap:anywhere}.snippet,.bar,pre code span{color:black;background:white}.snippet,tr{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header><div class="head">
+<button id="menu" aria-label="Open navigation" aria-expanded="false" data-icon="menu"></button>
+<a class="brand" href="#getting-started">
+<svg class="mark" viewBox="0 0 38 38" aria-hidden="true">
+<rect x="1" y="1" width="36" height="36" rx="10" fill="#087969"/>
+<path d="M8 23l8-10 7 12 7-12" fill="none" stroke="#bcf8de" stroke-width="2.2"/>
+<g fill="white"><circle cx="8" cy="23" r="3"/><circle cx="16" cy="13" r="3"/><circle cx="23" cy="25" r="3"/><circle cx="30" cy="13" r="3"/></g></svg>
+Roskva <small>Documentation</small></a>
+<button class="find" data-icon="search" aria-label="Search documentation"><span>Search documentation</span><kbd>/</kbd></button>
+<div class="tools"><a href="http://127.0.0.1:3000/d/ros2-observation" target="_blank" rel="noreferrer">Open Grafana <i data-icon="external"></i></a><button id="theme" aria-label="Toggle dark mode" data-icon="moon"></button></div>
+</div></header>
+<div class="layout">
+<div id="shade"></div>
+<aside><div class="menuhead"><strong>Documentation</strong><button aria-label="Close navigation" data-icon="close"></button></div>
+<nav aria-label="Guide"></nav><div class="release"><div>ROS 2 Lyrical · v{{VERSION}}</div></div></aside>
+<main><div class="breadcrumb"><i data-icon="book"></i><span>Documentation</span><i data-icon="right"></i><b></b></div>
+<div id="pages">{{ARTICLES}}</div>
+<div class="pager"></div>
+</main></div>
+<dialog aria-label="Search documentation">
+<div class="searchbox"><i data-icon="search"></i><input type="search" autocomplete="off" aria-label="Search documentation" placeholder="Search commands and topics…" aria-controls="results"><button aria-label="Close search"><kbd>Esc</kbd></button></div>
+<div id="results" role="listbox"></div>
+</dialog>
+<template id="art">
+<svg class="rover" viewBox="0 0 370 265" fill="none" aria-hidden="true">
+<defs>
+ <pattern id="grid" width="48" height="26" patternUnits="userSpaceOnUse"><path d="M0 13 24 0l24 13-24 13Z" stroke="#6fb8b1" stroke-width=".75" opacity=".45"/></pattern>
+ <radialGradient id="fade"><stop offset=".24" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>
+ <mask id="edge"><ellipse cx="183" cy="158" rx="188" ry="109" fill="url(#fade)"/></mask>
+ <linearGradient id="lid" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#c9e8e5"/></linearGradient>
+ <linearGradient id="tube"><stop stop-color="#286373"/><stop offset=".55" stop-color="#173847"/><stop offset="1" stop-color="#0c2430"/></linearGradient>
+ <g id="tire" stroke="#153a47" stroke-width="1.6">
+  <path fill="#285365" d="M0 -26l-10 -5C-22 -37 -35 -21 -35 -3S-23 31 -11 30L3 28Z"/>
+  <ellipse rx="21" ry="29" fill="#183946" transform="rotate(18)"/>
+  <ellipse rx="14" ry="21" fill="#709da6" transform="rotate(18)"/>
+  <ellipse cx="2" rx="11" ry="17" fill="#d2ede9" transform="rotate(18)"/>
+  <ellipse cx="3" rx="6" ry="10" fill="#218d84" transform="rotate(18)"/>
+ </g>
+</defs>
+<rect width="370" height="265" fill="url(#grid)" mask="url(#edge)"/>
+<g stroke="#24ac97" stroke-width="1.75" stroke-linecap="round">
+ <path d="M44 183 107 150M262 165l54 29M193 142 321 73M62 78l61 33" stroke-dasharray="4 6"/>
+ <g fill="#dcfff4"><circle cx="44" cy="183" r="5"/><circle cx="316" cy="194" r="5"/><circle cx="321" cy="73" r="5"/><circle cx="62" cy="78" r="5"/></g>
+ <path d="M24 140h18l7-17 9 27 7-10h15M290 112h12l6-13 8 25 7-12h19"/>
+</g>
+<path d="M74 181 190 244 303 183 184 120Z" fill="#428c8c" opacity=".15"/>
+<use href="#tire" x="120" y="171"/>
+<g stroke="#153a47" stroke-width="1.8" stroke-linejoin="round">
+ <path fill="#214956" d="M98 133 197 185 279 138v33l-82 47-99-52Z"/>
+ <path fill="#77b8b7" d="M198 174 283 126v30l-85 49Z"/>
+ <path fill="#d3e9e8" d="M92 123 198 174v31L92 153Z"/>
+ <path fill="url(#lid)" d="M92 123 181 76 283 126 198 174Z"/>
+ <path d="m93 142 104 51 85-48" stroke="#099888" stroke-width="5"/>
+ <path fill="#214956" d="m108 120 75-39 80 39v9l-73 40-82-41Z"/>
+ <path fill="#81c1bb" d="m191 145 69-37v17l-69 38Z"/>
+ <path fill="#e5f6f4" d="m111 106 80 39v18l-80-39Z"/>
+ <path fill="url(#lid)" d="m111 106 70-38 79 40-69 37Z"/>
+ <path d="M220 140v-6m7 2v-6m7 2v-6m7 2v-6" stroke-linecap="round"/>
+ <path d="M105 141v-7l19 9v8Z" fill="#153a47"/>
+ <path d="m109 140 10 5" stroke="#76f7d2" stroke-linecap="round"/>
+ <path d="m149 154 25 13v13l-25-13Z" fill="#153a47"/>
+ <path d="m154 164 2 1m10 5 2 1" stroke="#70ebc8" stroke-width="4" stroke-linecap="round"/>
+ <path d="M234 96V57" stroke-width="3" stroke-linecap="round"/><circle cx="234" cy="56" r="4" fill="#42c6ab"/>
+ <path fill="url(#tube)" d="M154 83h54v21c0 17-54 17-54 0Z"/>
+ <ellipse cx="181" cy="83" rx="27" ry="13" fill="#a0dad3"/>
+ <path d="M155 94c1 15 52 15 52 0" stroke="#3adeb6" stroke-width="4"/>
+ <path fill="#148476" d="M160 72h42v11c0 13-42 13-42 0Z"/>
+ <ellipse cx="181" cy="72" rx="21" ry="10" fill="#5bd2b6"/>
+ <ellipse cx="181" cy="72" rx="10" ry="4.5" fill="#e3faf4" stroke="none"/>
+</g>
+<use href="#tire" x="267" y="172"/><use href="#tire" x="213" y="202"/>
+<g stroke="#0ba58b" stroke-width="2.4" stroke-linecap="round">
+ <path d="M163 49q18-14 36 0M154 39q27-21 54 0M145 28q36-27 72 0"/>
+</g>
+</svg>
+</template>
+<script>
+const $ = selector => document.querySelector(selector);
+const paths = {
+  book:"M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14",
+  box:"m12 2 9 5v10l-9 5-9-5V7ZM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5",
+  radar:"M21 12a9 9 0 1 1-9-9m5 9a5 5 0 1 1-5-5m0 5 9-9m-9 9h.1",
+  graph:"M3 3v18h18M8 16v-5m5 5V5m5 11V8",
+  eye:"M2 12Q12-3 22 12 12 27 2 12ZM15 12a3 3 0 1 0-6 0 3 3 0 1 0 6 0",
+  trace:"M2 12h5l3-8 4 16 3-8h5", plug:"m9 6 9 9m-7-7 5-5m0 10 5-5M8 7l-4 4a6 6 0 0 0 9 9l4-4M3 22l3-3",
+  docs:"M4 4h16v16H4zM4 9h16M8 6.5h.1m3 0h.1",
+  terminal:"M3 4h18v16H3zM7 9l3 3-3 3m6 0h4",
+  help:"M22 12a10 10 0 1 0-20 0 10 10 0 1 0 20 0M9 9a3 3 0 1 1 4 2.8q-1 .2-1 2.2m0 3h.1",
+  rotate:"M20 10a8 8 0 0 0-14-4L3 9m0-5v5h5m-4 5a8 8 0 0 0 14 4l3-3m0 5v-5h-5",
+  moon:"M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z",
+  sun:"M17 12a5 5 0 1 0-10 0 5 5 0 1 0 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1m0-14-1 1M6 18l-1 1",
+  external:"M14 4h6v6m0-6L10 14M10 5H5v14h14v-5",
+  right:"m9 6 6 6-6 6", next:"M4 12h16m-7-7 7 7-7 7", back:"M20 12H4m7-7-7 7 7 7",
+  copy:"M9 9h11v12H9zM15 5V3H4v12h1", check:"m4 12 5 5L20 6",
+  search:"M17 10a7 7 0 1 0-14 0 7 7 0 1 0 14 0Zm-2 5 6 6",
+  menu:"M3 6h18M3 12h18M3 18h18",close:"m6 6 12 12m0-12L6 18"
+};
+function icon(name){
+  return '<svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="'+paths[name]+'"/></svg>';
+}
+document.querySelectorAll('[data-icon]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon)));
+const pages = Array.from(document.querySelectorAll('article'));
+const title = page => page.querySelector('h1').textContent;
+const icons = {'getting-started':'book',installation:'box','preview-discovery':'radar',
+  'local-grafana':'graph','observe-a-system':'eye','callback-tracing':'trace','existing-otlp-collector':'plug',
+  'local-documentation':'docs','command-reference':'terminal',troubleshooting:'help','upgrades-and-removal':'rotate'};
+const groups = {'getting-started':'Start here','local-grafana':'Monitoring','local-documentation':'Reference'};
+const links = pages.map(page=>{
+  if(groups[page.id]) $('nav').insertAdjacentHTML('beforeend','<h3>'+groups[page.id]+'</h3>');
+  const a=document.createElement('a');
+  a.href='#'+page.id;
+  a.innerHTML=icon(icons[page.id]||'book');
+  a.append(title(page));
+  $('nav').append(a);
+  return a;
+});
+const intro=document.createElement('div');
+intro.className='intro';
+pages[0].prepend(intro);
+intro.append($('#art').content.cloneNode(true),pages[0].querySelector('h1'),pages[0].querySelector('p'));
+intro.insertAdjacentHTML('beforeend','<a class="action" href="#installation">Install Roskva '+icon('next')+'</a>');
+const menu = open => {
+  document.body.classList.toggle('menu',open);
+  $('#menu').setAttribute('aria-expanded',String(open));
+};
+$('#menu').onclick=()=>{menu(true);$('.menuhead button').focus()};
+$('.menuhead button').onclick=$('#shade').onclick=()=>menu(false);
+$('nav').onclick=()=>menu(false);
+function showPage(){
+  const index=Math.max(0,pages.findIndex(page=>page.id===location.hash.slice(1)));
+  const current=pages[index];
+  pages.forEach((page,i)=>{
+    page.hidden=i!==index;
+    if(i===index) links[i].setAttribute('aria-current','page');
+    else links[i].removeAttribute('aria-current');
+  });
+  document.title=title(current)+' · Roskva';
+  $('.breadcrumb b').textContent=title(current);
+  $('.pager').replaceChildren();
+  for(const delta of [-1,1]){
+    const page=pages[index+delta];
+    if(!page) continue;
+    const a=document.createElement('a');
+    a.href='#'+page.id;
+    a.className=delta===1?'next':'back';
+    const label=document.createElement('span');
+    label.innerHTML=delta===1?'<small>Next</small>':'<small>Previous</small>';
+    label.append(title(page));
+    a.innerHTML=icon(a.className);
+    if(delta===1) a.prepend(label); else a.append(label);
+    $('.pager').append(a);
+  }
+  menu(false);
+  window.scrollTo(0,0);
+}
+window.addEventListener('hashchange',showPage);
+showPage();
+const theme=$('#theme');
+function setMode(mode){
+  document.documentElement.dataset.mode=mode;
+  theme.innerHTML=icon(mode==='dark'?'sun':'moon');
+}
+try {setMode(localStorage.getItem('roskva-theme')||'light')} catch {}
+theme.onclick=()=>{
+  const mode=document.documentElement.dataset.mode==='dark'?'light':'dark';
+  setMode(mode);
+  try {localStorage.setItem('roskva-theme',mode)} catch {}
+};
+document.querySelectorAll('.snippet').forEach(box=>{
+  const button=document.createElement('button'), code=box.querySelector('code');
+  button.innerHTML=icon('copy')+'Copy';
+  box.querySelector('.bar').append(button);
+  const text=code.textContent;
+  if(box.querySelector('span').textContent==='Bash'){
+    code.replaceChildren();
+    text.split('\n').forEach((line,i)=>{
+      if(i) code.append('\n');
+      const command=document.createElement('span');
+      const first=line.split(' ')[0];
+      command.textContent=first;
+      code.append(command,line.slice(first.length));
+    });
+  }
+  button.onclick=async()=>{
+    try{
+      await navigator.clipboard.writeText(text);
+      button.innerHTML=icon('check')+'Copied';
+    }catch{
+      const range=document.createRange();
+      range.selectNodeContents(code);
+      const selection=window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      button.textContent='Selected · press Ctrl/Cmd+C';
+    }
+    setTimeout(()=>button.innerHTML=icon('copy')+'Copy',2200);
+  };
+});
+const dialog=$('dialog'), input=dialog.querySelector('input'), results=$('#results');
+let selected=0;
+const entries=pages.flatMap(page=>Array.from(page.querySelectorAll('p,pre,tr,h1,h2')).map(el=>({
+  page,text: el.tagName==='TR'?Array.from(el.cells,c=>c.textContent).join(' — '):el.textContent
+})));
+function highlight(index){
+  const list=Array.from(results.children);
+  if(!list.length||!list[0].href) return;
+  selected=(index+list.length)%list.length;
+  list.forEach((el,i)=>el.setAttribute('aria-selected',String(i===selected)));
+  list[selected].scrollIntoView({block:'nearest'});
+}
+function search(){
+  results.replaceChildren();
+  const term=input.value.trim().toLowerCase(), seen=new Set();
+  for(const {page,text} of entries){
+    const index=text.toLowerCase().indexOf(term);
+    if(index<0||seen.has(page)) continue;
+    seen.add(page);
+    const a=document.createElement('a');
+    a.setAttribute('role','option');
+    a.href='#'+page.id;
+    a.append(title(page));
+    if(term && text!==title(page)){
+      const snippet=document.createElement('small'),start=Math.max(0,index-38);
+      snippet.textContent=(start?'…':'')+text.slice(start,index+85)+(index+85<text.length?'…':'');
+      a.append(snippet);
+    }
+    a.onclick=()=>{dialog.close();menu(false)};
+    results.append(a);
+  }
+  if(!seen.size) results.innerHTML='<p>No results. Try “Grafana”, “topic” or “install”.</p>';
+  else highlight(0);
+}
+$('.find').onclick=()=>{
+  input.value='';dialog.showModal();search();input.focus();
+};
+dialog.querySelector('button').onclick=()=>dialog.close();
+dialog.onclick=e=>{if(e.target===dialog) dialog.close()};
+input.oninput=search;
+window.addEventListener('keydown',e=>{
+  if(e.key==='Escape' && document.body.classList.contains('menu')){menu(false);$('#menu').focus()}
+  if(!dialog.open&&(e.key==='/'||((e.metaKey||e.ctrlKey)&&e.key==='k'))){
+    e.preventDefault();$('.find').click();return;
+  }
+  if(!dialog.open||e.target!==input) return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+    e.preventDefault();highlight(selected+(e.key==='ArrowDown'?1:-1));
+  }else if(e.key==='Enter') results.querySelector('[aria-selected=true]')?.click();
+});
+</script>
+</body></html>

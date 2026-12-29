@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: ros2
+    type: file
+    folder: Robotics
+    options:
+      path: /var/lib/ros2-dashboards

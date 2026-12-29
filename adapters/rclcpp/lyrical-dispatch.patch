@@ -1,0 +1,106 @@
+diff --git a/rclcpp/CMakeLists.txt b/rclcpp/CMakeLists.txt
+index d56e8d3..70875ac 100644
+--- a/rclcpp/CMakeLists.txt
++++ b/rclcpp/CMakeLists.txt
+@@ -189,7 +189,12 @@ foreach(interface_file ${interface_files})
+     include/rclcpp/node_interfaces/get_${interface_name}.hpp)
+ endforeach()
+ 
+-add_library(${PROJECT_NAME} ${${PROJECT_NAME}_SRCS})
++add_library(${PROJECT_NAME} ${${PROJECT_NAME}_SRCS} src/rclcpp/callback_recorder.cpp)
++if(WIN32)
++  target_link_libraries(${PROJECT_NAME} PRIVATE ws2_32)
++elseif(CMAKE_DL_LIBS)
++  target_link_libraries(${PROJECT_NAME} PRIVATE ${CMAKE_DL_LIBS})
++endif()
+ # TODO(wjwwood): address all deprecation warnings and then remove this
+ if(WIN32)
+   target_compile_definitions(${PROJECT_NAME} PUBLIC "_SILENCE_ALL_CXX17_DEPRECATION_WARNINGS")
+diff --git a/rclcpp/src/rclcpp/executor.cpp b/rclcpp/src/rclcpp/executor.cpp
+index 047abbb..56863e6 100644
+--- a/rclcpp/src/rclcpp/executor.cpp
++++ b/rclcpp/src/rclcpp/executor.cpp
+@@ -33,6 +33,9 @@
+ #include "rclcpp/dynamic_typesupport/dynamic_message.hpp"
+ #include "rclcpp/exceptions.hpp"
+ #include "rclcpp/executor.hpp"
++#include "rclcpp/experimental/subscription_intra_process_base.hpp"
++#include "callback_recorder.hpp"
++#include "timer_schedule.hpp"
+ #include "rclcpp/guard_condition.hpp"
+ #include "rclcpp/node.hpp"
+ #include "rclcpp/utilities.hpp"
+@@ -75,6 +77,7 @@ Executor::Executor(const rclcpp::ExecutorOptions & options)
+   current_notify_waitable_(notify_waitable_),
+   impl_(std::make_unique<rclcpp::ExecutorImplementation>())
+ {
++  roskva_native::prepare();
+   shutdown_callback_handle_ = context_->add_on_shutdown_callback(
+     [weak_gc = std::weak_ptr<rclcpp::GuardCondition>{shutdown_guard_condition_}]() {
+       auto strong_gc = weak_gc.lock();
+@@ -507,7 +510,15 @@ Executor::execute_any_executable(AnyExecutable & any_exec)
+   }
+   if (any_exec.waitable) {
+     const std::shared_ptr<void> & const_data = any_exec.data;
+-    any_exec.waitable->execute(const_data);
++    auto * intra = roskva_native::enabled() ?
++      dynamic_cast<rclcpp::experimental::SubscriptionIntraProcessBase *>(any_exec.waitable.get()) :
++      nullptr;
++    if (intra) {
++      roskva_native::Dispatch capture("subscription", intra->get_topic_name(), "intra", any_exec.waitable);
++      any_exec.waitable->execute(const_data);
++    } else {
++      any_exec.waitable->execute(const_data);
++    }
+   }
+ 
+   // Reset the callback_group, regardless of type
+@@ -597,7 +611,10 @@ Executor::execute_subscription(const rclcpp::SubscriptionBase::SharedPtr & subsc
+             "taking a message from topic",
+             subscription->get_topic_name(),
+             [&]() {return subscription->take_type_erased(message.get(), message_info);},
+-            [&]() {subscription->handle_message(message, message_info);});
++            [&]() {
++              roskva_native::Dispatch capture("subscription", subscription->get_topic_name(), "rmw", subscription);
++              subscription->handle_message(message, message_info);
++            });
+           // TODO(clalancette): In the case that the user is using the MessageMemoryPool,
+           // and they take a shared_ptr reference to the message in the callback, this can
+           // inadvertently return the message to the pool when the user is still using it.
+@@ -621,6 +638,7 @@ Executor::execute_subscription(const rclcpp::SubscriptionBase::SharedPtr & subsc
+           [&]() {return subscription->take_serialized(*serialized_msg.get(), message_info);},
+           [&]()
+           {
++            roskva_native::Dispatch capture("subscription", subscription->get_topic_name(), "rmw", subscription);
+             subscription->handle_serialized_message(serialized_msg, message_info);
+           });
+         subscription->return_serialized_message(serialized_msg);
+@@ -646,6 +664,7 @@ Executor::execute_timer(
+   const rclcpp::TimerBase::SharedPtr & timer,
+   const std::shared_ptr<void> & data_ptr)
+ {
++  roskva_native::Dispatch capture("timer", "", "local", timer, roskva_native::dispatch_release(timer, data_ptr));
+   timer->execute_callback(data_ptr);
+ }
+ 
+@@ -658,7 +677,10 @@ Executor::execute_service(const rclcpp::ServiceBase::SharedPtr & service)
+     "taking a service server request from service",
+     service->get_service_name(),
+     [&]() {return service->take_type_erased_request(request.get(), *request_header);},
+-    [&]() {service->handle_request(request_header, request);});
++    [&]() {
++      roskva_native::Dispatch capture("service", service->get_service_name(), "rmw", service);
++      service->handle_request(request_header, request);
++    });
+ }
+ 
+ void
+@@ -818,7 +841,7 @@ Executor::get_next_ready_executable(AnyExecutable & any_executable)
+         // it from the wait result.
+         wait_result_->clear_timer_with_index(current_timer_index);
+         // Check that the timer should be called still, i.e. it wasn't canceled.
+-        any_executable.data = timer->call();
++        any_executable.data = roskva_native::take_timer(timer);
+         if (!any_executable.data) {
+           current_timer_index++;
+           continue;

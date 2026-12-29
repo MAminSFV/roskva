@@ -1,0 +1,1 @@
+../qualification/platform_smoke.py

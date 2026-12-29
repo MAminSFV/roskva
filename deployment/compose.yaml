@@ -1,0 +1,40 @@
+name: roskva-lgtm
+
+services:
+  collector:
+    image: otel/opentelemetry-collector:0.128.0
+    command: ["--config=/etc/otelcol/ros2.yaml"]
+    volumes:
+      - ./collector.yaml:/etc/otelcol/ros2.yaml:ro
+    ports:
+      - "127.0.0.1:4318:4318"
+    depends_on: [loki, mimir, tempo]
+  loki:
+    image: grafana/loki:3.5.0
+    command: ["-config.file=/etc/loki/ros2.yaml"]
+    volumes:
+      - ./loki.yaml:/etc/loki/ros2.yaml:ro
+  tempo:
+    image: grafana/tempo:2.8.0
+    command: ["-config.file=/etc/tempo.yaml"]
+    volumes:
+      - ./tempo.yaml:/etc/tempo.yaml:ro
+  mimir:
+    image: grafana/mimir:2.15.0
+    command: ["-config.file=/etc/mimir/ros2.yaml"]
+    volumes:
+      - ./mimir.yaml:/etc/mimir/ros2.yaml:ro
+  grafana:
+    image: grafana/grafana:12.1.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - ./grafana/provisioning/datasources/ros2.yaml:/etc/grafana/provisioning/datasources/ros2.yaml:ro
+      - ./grafana/provisioning/dashboards/ros2.yaml:/etc/grafana/provisioning/dashboards/ros2.yaml:ro
+      - ./grafana/provisioning/alerting/ros2.yaml:/etc/grafana/provisioning/alerting/ros2.yaml:ro
+      - ./grafana/dashboards/ros2.json:/var/lib/ros2-dashboards/ros2.json:ro
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on: [mimir, loki, tempo]

@@ -1,0 +1,39 @@
+multitenancy_enabled: false
+server:
+  http_listen_port: 9009
+blocks_storage:
+  backend: filesystem
+  bucket_store:
+    sync_dir: /tmp/mimir/sync
+  filesystem:
+    dir: /tmp/mimir/blocks
+  tsdb:
+    dir: /tmp/mimir/tsdb
+distributor:
+  ring:
+    instance_addr: 127.0.0.1
+    kvstore:
+      store: memberlist
+ingester:
+  ring:
+    replication_factor: 1
+    instance_addr: 127.0.0.1
+    kvstore:
+      store: memberlist
+compactor:
+  data_dir: /tmp/mimir/compactor
+  sharding_ring:
+    kvstore:
+      store: memberlist
+store_gateway:
+  sharding_ring:
+    replication_factor: 1
+ruler_storage:
+  backend: filesystem
+  filesystem:
+    dir: /tmp/mimir/rules
+limits:
+  otel_metric_suffixes_enabled: false
+  promote_otel_resource_attributes: ros2.scope,robot.id
+usage_stats:
+  enabled: false

@@ -1,0 +1,2 @@
+# Use the same portable wheel on the development host and the CI runner.
+coverage==7.18.1 --hash=sha256:486a562b751ef2c6126841d18bfdea0b74ad499ddebf2ed9b0ed229102f85610

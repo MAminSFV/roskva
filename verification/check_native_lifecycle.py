@@ -1,0 +1,1 @@
+../qualification/check_native_lifecycle.py

@@ -1,0 +1,4 @@
+{
+  "max_error_ns": 250000,
+  "max_clock_uncertainty_ns": 25000
+}

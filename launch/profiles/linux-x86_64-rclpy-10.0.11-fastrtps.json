@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "provider": "rclpy-standard",
+  "distro": "lyrical",
+  "os": "Linux",
+  "cpu": "x86_64",
+  "rmw": "rmw_fastrtps_cpp",
+  "interpreter": "cpython-314",
+  "python": "3.14.4",
+  "rclpy": "10.0.11",
+  "executors_sha256": "eb218876015a34c3ae40d0dfbe3b5e7a5bcb60cf8eb0ba9e5145ad15326f89d4",
+  "extension_sha256": "17910bb91c20ac23b5371ba9834144a1e129eabee2c60d697db6052761797423"
+}

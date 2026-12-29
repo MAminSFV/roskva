@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>roskva_wheel_components</name>
+  <version>0.1.0</version>
+  <description>Uninstrumented wheel components for callback capture qualification</description>
+  <maintainer email="39574137+MAminSFV@users.noreply.github.com">M. Amin Safavi</maintainer>
+  <license>Apache-2.0</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <depend>rclcpp</depend>
+  <depend>rclcpp_components</depend>
+  <depend>statistics_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>std_srvs</depend>
+  <exec_depend>launch_ros</exec_depend>
+  <export><build_type>ament_cmake</build_type></export>
+</package>

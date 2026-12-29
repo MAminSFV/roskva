@@ -1,0 +1,238 @@
+name: Full ROS acceptance
+on:
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+
+jobs:
+  docker:
+    uses: ./.github/workflows/docker-dropin.yml
+  userland:
+    uses: ./.github/workflows/amd64-userlands.yml
+  portable:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: bash deployment/ci-tool.sh just
+      - run: just verify
+      - name: Exercise native recorder admission and ticket wraparound
+        run: |
+          c++ -std=c++17 -O2 -pthread native/tests/recorder_admission.cpp -o "$RUNNER_TEMP/recorder-admission"
+          python3 native/tests/recorder_admission.py "$RUNNER_TEMP/recorder-admission" --raw "$RUNNER_TEMP/recorder-admission.ndjson"
+          c++ -std=c++17 -O2 -pthread native/tests/recorder_queue_edges.cpp -o "$RUNNER_TEMP/recorder-edges"
+          "$RUNNER_TEMP/recorder-edges"
+      - run: just build
+      - name: Restart managed telemetry under one live workload
+        run: .venv-verify/bin/python -B launch/tests/managed_recovery.py --agent target/release/roskva-agent
+      - name: Install the portable candidate from its release ZIP
+        run: |
+          host_triple=$(rustc -vV | sed -n 's/^host: //p')
+          python verification/package.py --native-target "$host_triple" --output dist
+          mkdir -p results/portable
+          uname -a > results/portable/kernel.txt
+          shasum -a 256 dist/*.zip > results/portable/archive.sha256
+          unzip -q dist/*.zip -d "$RUNNER_TEMP/product"
+          shasum -a 256 "$RUNNER_TEMP/product/roskva-agent" > results/portable/installed-agent.sha256
+      - name: Exercise installed agent restart and authenticated export
+        working-directory: ${{ runner.temp }}/product
+        run: |
+          python qualification/recovery_smoke.py --agent ./roskva-agent
+          python qualification/export_smoke.py --agent ./roskva-agent --out "$GITHUB_WORKSPACE/results/portable/export.json"
+          python qualification/outage/status_control.py --agent ./roskva-agent
+          python qualification/outage/pressure.py --agent ./roskva-agent > "$GITHUB_WORKSPACE/results/portable/pressure.json"
+          python qualification/outage/pressure.py --isolated-logs --agent ./roskva-agent > "$GITHUB_WORKSPACE/results/portable/isolated-logs.json"
+      - name: Exercise installed agent shutdown and partial acknowledgements
+        if: ${{ !cancelled() && hashFiles('dist/*.zip') != '' }}
+        working-directory: ${{ runner.temp }}/product
+        run: |
+          python -m venv "$RUNNER_TEMP/decoder"
+          "$RUNNER_TEMP/decoder/bin/python" -m pip install opentelemetry-proto==1.45.2
+          python="$RUNNER_TEMP/decoder/bin/python"
+          receipts="$GITHUB_WORKSPACE/results/portable"
+          code=0
+          "$python" qualification/outage/shutdown.py ./roskva-agent "$receipts/shutdown" || code=1
+          "$python" qualification/outage/partial.py --agent ./roskva-agent --out "$receipts/partial" || code=1
+          exit "$code"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          retention-days: 3
+          name: roskva-candidate-${{ matrix.os }}
+          path: dist/*.zip
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          retention-days: 3
+          name: portable-recovery-${{ matrix.os }}
+          path: results/portable/
+  lgtm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: docker compose -f deployment/compose.yaml up -d
+      - run: cargo build --locked
+      - run: python3 deployment/check.py
+      - name: Verify Grafana alerts and negative controls
+        run: python3 qualification/lgtm/alert_smoke.py --agent target/debug/roskva-agent
+      - name: Query the ROS wheel workload through Grafana
+        run: |
+          docker run --rm --network host -e ROS_DOMAIN_ID=63 -v "$PWD:/workspace:ro" -w /workspace \
+            ros:lyrical-ros-base bash -ec '
+              apt-get update
+              apt-get install -y ros-lyrical-example-interfaces ros-lyrical-std-msgs
+              source deployment/ros_container_limits.sh
+              source /opt/ros/lyrical/setup.bash
+              python3 deployment/live_check.py'
+      - if: failure()
+        run: docker compose -f deployment/compose.yaml logs --tail=100
+      - if: always()
+        run: docker compose -f deployment/compose.yaml down
+  lyrical-linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    container: ros:lyrical-ros-base
+    timeout-minutes: 45
+    env:
+      ROS_DOMAIN_ID: 62
+      ROSKVA_ARTIFACT_DIR: /tmp/roskva-profile
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install candidate build and fixture dependencies
+        run: |
+          apt-get update
+          apt-get install -y build-essential curl git libssl-dev strace unzip python3-venv python3-colcon-common-extensions ros-lyrical-rclcpp-components ros-lyrical-example-interfaces ros-lyrical-std-srvs ros-lyrical-std-msgs ros-lyrical-sros2
+          python3 -m venv --system-site-packages /tmp/roskva-test
+          /tmp/roskva-test/bin/pip install opentelemetry-proto==1.45.2
+      - name: Build release agent with lockfile toolchain
+        shell: bash
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o /tmp/rustup-init.sh
+          channel=$(python3 -c 'import tomllib; print(tomllib.load(open("rust-toolchain.toml", "rb"))["toolchain"]["channel"])')
+          sh /tmp/rustup-init.sh -y --profile minimal --no-modify-path --default-toolchain "$channel"
+          "$HOME/.cargo/bin/cargo" build --locked --release
+      - name: Install and remove the native Ubuntu package
+        shell: bash
+        run: |
+          source deployment/ros_container_limits.sh
+          source /opt/ros/lyrical/setup.bash
+          python3 deployment/build_deb.py --output "$ROSKVA_ARTIFACT_DIR"
+          apt-get install -y "$ROSKVA_ARTIFACT_DIR"/ros-lyrical-roskva-agent_*.deb
+          test "$(dpkg-query -W -f='${Version}' ros-lyrical-roskva-agent)" = "$(python3 deployment/versions.py debian)"
+          test "$(roskva --version)" = "$(python3 deployment/versions.py cargo)"
+          (cd /tmp && roskva doctor --launch)
+          apt-get remove -y ros-lyrical-roskva-agent
+          test ! -e /usr/bin/roskva
+      - name: Extract candidate and independent signal tests
+        id: package
+        shell: bash
+        run: |
+          source deployment/ros_container_limits.sh
+          source /opt/ros/lyrical/setup.bash
+          source /tmp/roskva-test/bin/activate
+          # The archive is a candidate for this runner. Its profile is exercised below.
+          python launch/roskva.py profile > launch/profiles/ci-candidate.json
+          mkdir -p "$ROSKVA_ARTIFACT_DIR"
+          host_triple=$("$HOME/.cargo/bin/rustc" -vV | sed -n 's/^host: //p')
+          python3 verification/package.py --native-target "$host_triple" --with-client-service-provider --output "$ROSKVA_ARTIFACT_DIR"
+          python3 verification/package.py --signal-tests --output "$ROSKVA_ARTIFACT_DIR"
+          unzip -q "$ROSKVA_ARTIFACT_DIR/roskva-linux-$(uname -m).zip" -d /tmp/roskva-product
+          unzip -q "$ROSKVA_ARTIFACT_DIR/roskva-clock-scope-tests.zip" -d /tmp/roskva-signal-tests
+      - name: Exercise Python callbacks and native component dispatch
+        shell: bash
+        run: |
+          source deployment/ros_container_limits.sh
+          source /opt/ros/lyrical/setup.bash
+          source /tmp/roskva-test/bin/activate
+          mkdir -p "$ROSKVA_ARTIFACT_DIR"
+          python -m observer.ros_smoke
+          python -m observer.qos_smoke --output "$ROSKVA_ARTIFACT_DIR/qos.json"
+          python launch/tests/ros_smoke.py
+          python qualification/service_contract.py --agent target/release/roskva-agent
+          python qualification/ros_lifecycle.py --agent target/release/roskva-agent --output "$ROSKVA_ARTIFACT_DIR/lifecycle.json"
+          ROSKVA_AGENT=/tmp/roskva-product/roskva-agent \
+            ROSKVA_CORE_ARCHIVE="$ROSKVA_ARTIFACT_DIR/roskva-linux-$(uname -m).zip" bash native/ci-linux.sh
+      - name: Check signed reader policies on the installed archive
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        shell: bash
+        run: |
+          source deployment/ros_container_limits.sh
+          source /opt/ros/lyrical/setup.bash
+          source /tmp/roskva-test/bin/activate
+          product=/tmp/roskva-product
+          domain=131
+          failed=0
+          for policy in literal wildcard default-deny; do
+            out="$ROSKVA_ARTIFACT_DIR/security/$policy"
+            mkdir -p "$out"
+            python qualification/security/access.py --product-root "$product" --agent "$product/roskva-agent" \
+              --variant "$policy" --domain "$domain" --out "$out/access.json" || failed=1
+            domain=$((domain + 1))
+          done
+          exit "$failed"
+      - name: Check packaged clock and robot scope behavior
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        shell: bash
+        run: |
+          source deployment/ros_container_limits.sh
+          source /opt/ros/lyrical/setup.bash
+          source /tmp/roskva-test/bin/activate
+          # The standalone signal archive keeps its public verification/ paths.
+          cd /tmp/roskva-signal-tests
+          product=/tmp/roskva-product
+          common=(--product-root "$product" --agent "$product/roskva-agent")
+          failed=0
+          python verification/clock/qualify.py "${common[@]}" --first-domain 71 --reference-archive "$ROSKVA_ARTIFACT_DIR/roskva-linux-$(uname -m).zip" --out "$ROSKVA_ARTIFACT_DIR/clock" || failed=1
+          python verification/security/scopes.py "${common[@]}" --first-domain 75 --out "$ROSKVA_ARTIFACT_DIR/robot-scopes" || failed=1
+          exit "$failed"
+      - name: Check local operator evidence during a gateway outage
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        shell: bash
+        run: |
+          source deployment/ros_container_limits.sh
+          source /opt/ros/lyrical/setup.bash
+          source /tmp/roskva-test/bin/activate
+          out="$ROSKVA_ARTIFACT_DIR/operator-outage"
+          archive="$ROSKVA_ARTIFACT_DIR/roskva-linux-$(uname -m).zip"
+          failed=0
+          python qualification/outage/scenario.py --product-root /tmp/roskva-product --reference-archive "$archive" --domain 119 --out "$out" || failed=1
+          python qualification/outage/audit.py "$out" --out "$out/audit.json" || failed=1
+          exit "$failed"
+      - name: Exercise the extracted Python launcher's startup and async callbacks
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        shell: bash
+        run: |
+          source deployment/ros_container_limits.sh
+          source /opt/ros/lyrical/setup.bash
+          source /tmp/roskva-test/bin/activate
+          product=/tmp/roskva-product
+          failed=0
+          python launch/tests/startup_smoke.py --product-root "$product" --out "$ROSKVA_ARTIFACT_DIR/startup" || failed=1
+          python launch/tests/async_smoke.py --product-root "$product" --reference-archive "$ROSKVA_ARTIFACT_DIR/roskva-linux-$(uname -m).zip" --out "$ROSKVA_ARTIFACT_DIR/async" || failed=1
+          exit "$failed"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          retention-days: 3
+          name: wheel-${{ matrix.arch }}-evidence
+          path: /tmp/roskva-profile/
+          if-no-files-found: error
