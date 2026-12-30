@@ -6,11 +6,11 @@ M. Amin Safavi owns the original Roskva code and documentation and is the intend
 |---|---|---|
 | GitHub | [MAminSFV/roskva](https://github.com/MAminSFV/roskva) | Review release permissions, repository visibility, tag protection and the [applicable approval](releasing.md#release-policy). Check the maintainer identity for RCs and the independent reviewer identity for stable releases. |
 | PyPI | [roskva](https://pypi.org/project/roskva/) | Confirm the publishing account, verified email, second factor and recovery access. Recheck the normalized name before the first upload. |
-| crates.io | [roskva-agent](https://crates.io/crates/roskva-agent) | Verify the GitHub-linked account and email. Recheck name availability, including hyphen and underscore variants. Leave `publish = false` until a separate release approval. |
+| crates.io | `roskva` | Verify the GitHub-linked account, email and package name. Review the exact crate and approve its manual upload separately. The only executable is `roskva-agent`. |
 | Signed APT | `ros-lyrical-roskva-agent` | Record the production key fingerprint, rotation plan and independently trusted checksum. Keep the private key outside the checkout and test hosts. |
 | ROS fixtures | `roskva_wheel_components` and native test components | Internal build inputs only. No ROS registry submission is planned. |
 
-These are planned publication targets. Verify registry ownership at publication time. Manifest authorship and package-name lookup do not reserve names. Do not upload placeholders. After the first authorized publication, verify the owner list on each service and record the account identifiers and recovery procedure privately. Keep tokens and recovery codes out of the repository. All publication is manual and separate from installation tests.
+Verify registry ownership at publication time. Manifest authorship and package-name lookup do not reserve names. Do not upload placeholders. After the first authorized publication, verify the owner list on each service and record the account identifiers and recovery procedure privately. Keep tokens and recovery codes out of the repository. All publication is manual and separate from installation tests.
 
 ## Candidate versions
 

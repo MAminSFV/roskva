@@ -886,7 +886,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "roskva-agent"
+name = "roskva"
 version = "0.1.0-rc.2"
 dependencies = [
  "ctrlc",

@@ -1,12 +1,13 @@
 # SPDX-FileCopyrightText: 2026 M. Amin Safavi
 # SPDX-License-Identifier: Apache-2.0
-"""Build real wheel archives with fixture executables and check the Cargo allowlist."""
+"""Inspect the distributable Cargo archive and wheels built with fixture executables."""
 import hashlib
 import json
 import os
 from pathlib import Path
 import subprocess
 import sys
+import tarfile
 import tempfile
 import tomllib
 import unittest
@@ -25,23 +26,36 @@ class RegistryTests(unittest.TestCase):
         metadata = subprocess.check_output(
             ["cargo", "metadata", "--format-version=1", "--offline", "--locked", "--no-deps"], cwd=ROOT)
         package, = json.loads(metadata)["packages"]
-        self.assertEqual(package["name"], "roskva-agent")
+        self.assertEqual(package["name"], "roskva")
+        self.assertEqual(package["version"], versions.version())
         self.assertEqual(package["repository"], "https://github.com/MAminSFV/roskva")
-        self.assertEqual([t["name"] for t in package["targets"] if "bin" in t["kind"]], [inventory.AGENT])
+        binaries = [t["name"] for t in package["targets"] if "bin" in t["kind"]]
+        self.assertEqual(binaries, [inventory.AGENT])
+        scripts = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["scripts"]
+        self.assertEqual(scripts["roskva"], "roskva:main")
+        self.assertTrue(set(binaries).isdisjoint(scripts))
 
     def test_crate_contains_only_agent_and_its_test_inputs(self):
-        files = subprocess.check_output(
-            ["cargo", "package", "--list", "--offline", "--locked", "--allow-dirty"], cwd=ROOT, text=True)
+        subprocess.run(["cargo", "package", "--no-verify", "--offline", "--locked", "--allow-dirty",
+                        "--target-dir", self.work], cwd=ROOT, check=True)
+        crate = f"roskva-{versions.version()}"
         expected = {"LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.txt", "Cargo.toml", "Cargo.toml.orig", "Cargo.lock", "src/README.md",
                     "protocol/v1.ndjson", "tests/export_pipeline.rs"}
         expected.update(path.relative_to(ROOT).as_posix() for path in (ROOT / "src").rglob("*.rs"))
-        self.assertEqual(set(files.splitlines()) - {".cargo_vcs_info.json"}, expected)
+        with tarfile.open(self.work / "package" / f"{crate}.crate") as archive:
+            members = [name for name in archive.getnames() if name != f"{crate}/.cargo_vcs_info.json"]
+            self.assertCountEqual(members, [f"{crate}/{name}" for name in expected])
+            manifest = tomllib.load(archive.extractfile(f"{crate}/Cargo.toml"))
+            self.assertEqual(manifest["package"]["name"], "roskva")
+            self.assertEqual(manifest["bin"], [{"name": "roskva-agent", "path": "src/main.rs"}])
+            self.assertEqual(archive.extractfile(f"{crate}/Cargo.lock").read(), (ROOT / "Cargo.lock").read_bytes())
 
     def test_no_implicit_registry_upload(self):
         package = tomllib.loads((ROOT / "Cargo.toml").read_text())["package"]
-        self.assertIs(package["publish"], False)
-        for path in (ROOT / ".github/workflows").glob("*.yml"):
-            self.assertNotRegex(path.read_text(), r"cargo publish|twine upload|pypa/gh-action-pypi-publish")
+        self.assertEqual(package["publish"], ["crates-io"])
+        for path in (ROOT / ".github/workflows").iterdir():
+            if path.suffix in (".yml", ".yaml"):
+                self.assertNotRegex(path.read_text(), r"cargo\s+publish|twine\s+upload|pypa/gh-action-pypi-publish")
 
     def test_build_and_repair_normalize_directory_permissions(self):
         # Simulate the directories that both wheel tools put into the archive.

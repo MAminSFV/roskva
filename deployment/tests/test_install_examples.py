@@ -48,10 +48,10 @@ class InstallExamples(unittest.TestCase):
         self.stub("tar", "exit 1")
         self.stub("cargo", "exit 0")
         (self.work / "target/package").mkdir(parents=True)
-        (self.work / "target/package/roskva-agent-0.1.0.crate").touch()
+        (self.work / "target/package/roskva-0.1.0.crate").touch()
         result = self.run_example("docs/releasing.md", "just package-cargo")
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("tar -xzf target/package/roskva-agent-1.2.3.crate", self.calls.read_text())
+        self.assertIn("tar -xzf target/package/roskva-1.2.3.crate", self.calls.read_text())
         self.assertNotIn("cargo install", self.calls.read_text())
 
     @unittest.skipUnless(shutil.which("sha256sum"), "requires sha256sum")

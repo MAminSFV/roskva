@@ -14,8 +14,8 @@ from deployment import versions
 class ReleaseVersionTests(unittest.TestCase):
     def test_cargo_lock_and_tag_match_the_manifest(self):
         packages = tomllib.loads((versions.ROOT / "Cargo.lock").read_text())["package"]
-        agent, = [p for p in packages if p["name"] == "roskva-agent"]
-        self.assertEqual(agent["version"], versions.version())
+        root, = [p for p in packages if "source" not in p]
+        self.assertEqual((root["name"], root["version"]), ("roskva", versions.version()))
         tag = subprocess.check_output(["python3", versions.__file__, "tag"], text=True).strip()
         self.assertEqual(tag, "v" + versions.version())
 
@@ -25,6 +25,9 @@ class ReleaseVersionTests(unittest.TestCase):
         for value in (cargo, "v" + cargo, versions.python_version(cargo), versions.debian_version(cargo)):
             with self.subTest(version=value):
                 self.assertIn(f"`{value}`", guide)
+        crate_guide = (versions.ROOT / "src/README.md").read_text()
+        self.assertIn(f"cargo install --locked --version {cargo} roskva", crate_guide)
+        self.assertIn("`cargo uninstall roskva`", crate_guide)
 
     def test_stable_and_numbered_candidates(self):
         for cargo, python, debian in (

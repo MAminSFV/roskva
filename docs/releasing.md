@@ -62,14 +62,16 @@ source /opt/ros/lyrical/setup.bash
 
 ### Cargo crate
 
-Use a clean checkout. Cargo includes the [agent sources](../src/README.md), lockfile, integration tests and their protocol fixture. Inspect `cargo package --locked --list` before handoff. A local rehearsal of uncommitted work may use `cargo package --locked --allow-dirty`. Keep that archive out of publication.
+The `roskva` crate installs only `roskva-agent`. Cargo uses the package name for the archive and uninstall command. The Python operator command remains `roskva`.
+
+From a clean checkout, inspect `cargo package --locked --list` for the [agent sources](../src/README.md), lockfile, notices, integration tests and protocol fixture. Rehearse the packaged source on both architectures.
 
 ```sh
 (
   set -eu
   just package-cargo
   version=$(python3 -c 'from deployment.runtime import version; print(version())')
-  crate="roskva-agent-$version"
+  crate="roskva-$version"
   work=$(mktemp -d)
   trap 'rm -rf -- "$work"' EXIT
   tar -xzf "${CARGO_TARGET_DIR:-target}/package/$crate.crate" -C "$work"
@@ -77,13 +79,15 @@ Use a clean checkout. Cargo includes the [agent sources](../src/README.md), lock
   cargo install --locked --path . --root "$work/install"
   "$work/install/bin/roskva-agent" --version
   cargo test --locked --release
-  cargo uninstall --root "$work/install" roskva-agent
+  cargo uninstall --root "$work/install" roskva
 )
 ```
 
 ### Manual registry review
 
-Registry uploads are manual. Follow the [ownership and licensing checklist](package-ownership.md) before distribution. Confirm publisher access, review third-party redistribution and complete the same release approval as the native packages. Rebuild from the approved clean revision, verify both CPU installations and retain hashes. Check the two exact wheels with `python -m twine check --strict` before any separately authorized manual PyPI upload. Cargo publication stays disabled by `publish = false` until the publisher and release are approved. Enabling crates.io requires a reviewed manifest change and an explicit manual release.
+Registry uploads are manual. Follow the [ownership and licensing checklist](package-ownership.md) before distribution. Confirm publisher access, review third-party redistribution and complete the same release approval as the native packages. Rebuild from the approved clean revision, verify both CPU installations and retain hashes. Check the two exact wheels with `python -m twine check --strict` before any separately authorized manual PyPI upload.
+
+Cargo allows only crates.io. Run `cargo publish --dry-run --locked --registry crates-io` and record the crate hash and source commit for approval. For RC2, the Cargo packaging commit follows the immutable GitHub tag. Verify that the Rust sources, protocol and locked dependencies match that tag. If the commit changes, repeat the package checks before manual publication.
 
 ## Local release rehearsal
 
