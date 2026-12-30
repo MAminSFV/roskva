@@ -63,9 +63,27 @@ class InstallExamples(unittest.TestCase):
         for status, pin, allowed in (("1", good, False), ("0", "0" * 64, False), ("0", good, True)):
             with self.subTest(status=status, pin=pin):
                 self.calls.write_text("")
-                result = self.run_example("deployment/apt/README.md", "ROSKVA_INSTALLER_SHA256",
+                result = self.run_example("deployment/apt/README.md", "sudo -n bash ./install.sh",
                                           DOWNLOAD=status, ROSKVA_INSTALLER_SHA256=pin,
                                           ROSKVA_APT_URL="https://example.invalid",
                                           ROSKVA_APT_KEY_SHA256="b" * 64)
                 self.assertEqual(result.returncode == 0, allowed, result.stderr)
                 self.assertEqual("sudo " in self.calls.read_text(), allowed)
+
+    def test_apt_guide_pins_match_installer_and_monitor(self):
+        from runpy import run_path
+        apt = ROOT / "deployment/apt"
+        monitor = run_path(str(apt / "monitor.py"))
+        pins = dict(line.split("=", 1) for line in (apt / "README.md").read_text().splitlines()
+                    if line.startswith("ROSKVA_"))
+        self.assertEqual(pins["ROSKVA_APT_URL"], monitor["REPO"])
+        self.assertEqual(pins["ROSKVA_APT_KEY_SHA256"], monitor["KEY_SHA256"])
+        self.assertEqual(pins["ROSKVA_INSTALLER_SHA256"], hashlib.sha256((apt / "install.sh").read_bytes()).hexdigest())
+
+    def test_release_verification_restores_github_debian_filenames(self):
+        (self.work / "mv").symlink_to(shutil.which("mv"))
+        self.stub("cosign", "exit 0")
+        self.stub("sha256sum", 'test -f "ros-lyrical-roskva-agent_0.1.0~rc.3-1_amd64.deb"')
+        (self.work / "ros-lyrical-roskva-agent_0.1.0.rc.3-1_amd64.deb").touch()
+        result = self.run_example("docs/releasing.md", "cosign verify-blob")
+        self.assertEqual(result.returncode, 0, result.stderr)

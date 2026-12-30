@@ -200,14 +200,21 @@ Promotion verifies checksums, the tag's commit, package versions, architectures 
 
 The release includes per-architecture runtime ZIPs, work kits, Debian packages, provenance, runtime SPDX inventories, `SHA256SUMS` and its signature bundle. The signed checksums also cover `rc-review.json` and `rc-approval.json` for candidates or `qualification.json` and `qualification.sig` for stable releases. Download all release assets into one folder. With Cosign 3 and the expected repository and version, verify them before installation.
 
-```sh
+```bash
 repo=MAminSFV/roskva
 tag=v0.1.0-rc.3
 identity="https://github.com/$repo/.github/workflows/release.yml@refs/tags/$tag"
 issuer=https://token.actions.githubusercontent.com
-cosign verify-blob --certificate-identity "$identity" --certificate-oidc-issuer "$issuer" \
-  --bundle SHA256SUMS.sigstore.json SHA256SUMS &&
+(
+  set -e
+  cosign verify-blob --certificate-identity "$identity" --certificate-oidc-issuer "$issuer" \
+    --bundle SHA256SUMS.sigstore.json SHA256SUMS
+  # GitHub substitutes a dot for the Debian version separator on RC uploads.
+  for file in ros-lyrical-roskva-agent_*.rc.*.deb; do
+    if [ -f "$file" ]; then mv -n "$file" "${file/.rc./~rc.}"; fi
+  done
   sha256sum --strict --check SHA256SUMS
+)
 ```
 
 Artifact integrity and installation checks cover a specific build. Use the [qualification plan](../qualification/README.md) to assess the target robot against its own runtime and workload.
