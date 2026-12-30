@@ -201,6 +201,24 @@ class WorkflowTests(unittest.TestCase):
             self.assertNotEqual(trial("amd64", "rmw_zenoh_cpp").returncode, 0)
             self.assertEqual((root / "phases").read_text().splitlines(), phases)
 
+    def test_arm64_rustup_is_isolated_before_the_first_host_build(self):
+        for workflow, name in (("release", "build"), ("verify", "portable"), ("docker-dropin", "accept")):
+            with self.subTest(workflow=workflow), tempfile.TemporaryDirectory() as temp:
+                steps = self.workflows[workflow]["jobs"][name]["steps"]
+                first = next(i for i, step in enumerate(steps)
+                             if step.get("run", "").startswith(("cargo ", "rustc ", "just ")))
+                setup = [s for s in steps[:first] if "RUSTUP_HOME" in s.get("run", "")]
+                self.assertEqual(len(setup), 1)
+                self.assertEqual(setup[0]["if"], "runner.arch == 'ARM64'")
+                output = Path(temp) / "job env"
+                runner = Path(temp) / "runner temp"
+                runner.mkdir()
+                env = dict(os.environ, RUNNER_TEMP=str(runner), GITHUB_ENV=str(output))
+                subprocess.run(["bash", "-euc", setup[0]["run"]], env=env, check=True)
+                key, value = output.read_text().strip().split("=", 1)
+                self.assertEqual(key, "RUSTUP_HOME")
+                self.assertEqual(Path(value).resolve().parent, runner.resolve())
+
     def test_release_step_requires_matching_cargo_tag(self):
         step, = [s for s in self.workflows["release"]["jobs"]["preflight"]["steps"]
                  if "versions.py tag" in s.get("run", "")]
