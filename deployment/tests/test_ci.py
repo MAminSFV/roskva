@@ -144,7 +144,7 @@ class WorkflowTests(unittest.TestCase):
         docker = self.workflows["docker-dropin"]
         dispatch = docker["on"]["workflow_dispatch"]
         self.assertIs(dispatch["inputs"]["retain_inputs"]["default"], False)
-        self.assertFalse(docker["on"]["workflow_call"])
+        self.assertTrue(docker["on"]["workflow_call"]["inputs"]["from_verify"]["required"])
         steps = docker["jobs"]["accept"]["steps"]
         self.assertFalse(any(s.get("uses", "").startswith("actions/download-artifact@") for s in steps))
         export, = [s for s in steps if s.get("with", {}).get("name", "").startswith("docker-inputs-")]
@@ -202,7 +202,7 @@ class WorkflowTests(unittest.TestCase):
             self.assertEqual((root / "phases").read_text().splitlines(), phases)
 
     def test_arm64_rustup_is_isolated_before_the_first_host_build(self):
-        for workflow, name in (("release", "build"), ("verify", "portable"), ("docker-dropin", "accept")):
+        for workflow, name in (("native-build", "build"), ("verify", "portable")):
             with self.subTest(workflow=workflow), tempfile.TemporaryDirectory() as temp:
                 steps = self.workflows[workflow]["jobs"][name]["steps"]
                 first = next(i for i, step in enumerate(steps)
@@ -240,15 +240,18 @@ class WorkflowTests(unittest.TestCase):
         self.assertIs(release["on"]["workflow_dispatch"]["inputs"]["publish"]["default"], False)
         jobs = release["jobs"]
         self.assertEqual(jobs["acceptance"]["uses"], "./.github/workflows/verify.yml")
-        self.assertIn("just verify", commands(jobs["build"]))
-        self.assertIn("just release", commands(jobs["build"]))
-        upload, = [s for s in jobs["build"]["steps"] if s.get("uses", "").startswith("actions/upload-artifact@")]
+        self.assertEqual(jobs["build"]["uses"], "./.github/workflows/native-build.yml")
+        build = self.workflows["native-build"]["jobs"]["build"]
+        self.assertEqual(set(self.workflows["native-build"]["on"]), {"workflow_call"})
+        self.assertIn("just verify", commands(build))
+        self.assertIn("just release", commands(build))
+        upload, = [s for s in build["steps"] if s.get("uses", "").startswith("actions/upload-artifact@")]
         self.assertGreater(upload["with"]["compression-level"], 0)
         prefix = "dist/release/${{ matrix.arch }}/"
         expected = {"roskva-runtime-*.zip", "roskva-work-kit-*.zip", "ros-lyrical-roskva-agent_*.deb",
                     "*-runtime.spdx.json", "*-provenance.json", "SHA256SUMS"}
         self.assertEqual(set(upload["with"]["path"].splitlines()), {prefix + pattern for pattern in expected})
-        self.assertNotIn("buildx", commands(jobs["build"]))
+        self.assertNotIn("buildx", commands(build))
         self.assertEqual(jobs["promote"]["permissions"], {"contents": "write", "id-token": "write"})
         for job in ("acceptance", "promote"):
             self.assertIn("inputs.publish && github.ref_type == 'tag'", jobs[job]["if"])
@@ -258,8 +261,8 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("needs.acceptance.result == 'success'", promote["if"])
         self.assertEqual(promote["environment"], "release")
         publish, = [s for s in promote["steps"] if s.get("run") == "bash deployment/promote.sh"]
-        for job in ("build", "acceptance"):
-            self.assertEqual(jobs[job]["needs"], "preflight")
+        self.assertEqual(jobs["build"]["needs"], "preflight")
+        self.assertEqual(jobs["acceptance"]["needs"], "build")
         preflight, = [s for s in jobs["preflight"]["steps"] if s.get("run") == "python3 deployment/rc_review.py preflight"]
         self.assertEqual(preflight["if"], "${{ inputs.publish }}")
         self.assertEqual(publish["env"]["TIMING_REVIEW_KEY"], "${{ vars.TIMING_REVIEW_KEY }}")

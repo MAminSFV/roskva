@@ -2,19 +2,40 @@ name: Full ROS acceptance
 on:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      from_release:
+        type: boolean
+        required: true
 permissions:
   contents: read
 
 jobs:
+  # The release workflow already produced both verified-* artifacts in this run.
+  build:
+    if: ${{ !inputs.from_release }}
+    uses: ./.github/workflows/native-build.yml
+
   docker:
+    needs: build
+    if: ${{ !cancelled() && (inputs.from_release || needs.build.result == 'success') }}
     uses: ./.github/workflows/docker-dropin.yml
+    with:
+      from_verify: true
   userland:
+    needs: build
+    if: ${{ !cancelled() && (inputs.from_release || needs.build.result == 'success') }}
     uses: ./.github/workflows/amd64-userlands.yml
+    with:
+      from_verify: true
   portable:
+    needs: build
+    if: ${{ !cancelled() && (inputs.from_release || needs.build.result == 'success') }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm]
+        include:
+          - {os: ubuntu-24.04, arch: amd64}
+          - {os: ubuntu-24.04-arm, arch: arm64}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -32,17 +53,20 @@ jobs:
           python3 native/tests/recorder_admission.py "$RUNNER_TEMP/recorder-admission" --raw "$RUNNER_TEMP/recorder-admission.ndjson"
           c++ -std=c++17 -O2 -pthread native/tests/recorder_queue_edges.cpp -o "$RUNNER_TEMP/recorder-edges"
           "$RUNNER_TEMP/recorder-edges"
-      - run: just build
+      - uses: ./.github/actions/release-input
+        with:
+          arch: ${{ matrix.arch }}
       - name: Restart managed telemetry under one live workload
         run: .venv-verify/bin/python -B launch/tests/managed_recovery.py --agent target/release/roskva-agent
       - name: Install the portable candidate from its release ZIP
         run: |
-          host_triple=$(rustc -vV | sed -n 's/^host: //p')
-          python verification/package.py --native-target "$host_triple" --output dist
+          python3 verification/package.py --native-target "$NATIVE_TARGET" --output dist
+          python3 deployment/acceptance.py check-kit dist/roskva-linux-*.zip
           mkdir -p results/portable
           uname -a > results/portable/kernel.txt
           shasum -a 256 dist/*.zip > results/portable/archive.sha256
           unzip -q dist/*.zip -d "$RUNNER_TEMP/product"
+          cmp target/release/roskva-agent "$RUNNER_TEMP/product/roskva-agent"
           shasum -a 256 "$RUNNER_TEMP/product/roskva-agent" > results/portable/installed-agent.sha256
       - name: Exercise installed agent restart and authenticated export
         working-directory: ${{ runner.temp }}/product
@@ -77,31 +101,38 @@ jobs:
           name: portable-recovery-${{ matrix.os }}
           path: results/portable/
   lgtm:
+    needs: build
+    if: ${{ !cancelled() && (inputs.from_release || needs.build.result == 'success') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - uses: ./.github/actions/release-input
+        with:
+          arch: amd64
       - run: docker compose -f deployment/compose.yaml up -d
-      - run: cargo build --locked
-      - run: python3 deployment/check.py
+      - run: python3 deployment/check.py --agent target/release/roskva-agent
       - name: Verify Grafana alerts and negative controls
-        run: python3 qualification/lgtm/alert_smoke.py --agent target/debug/roskva-agent
+        run: python3 qualification/lgtm/alert_smoke.py --agent target/release/roskva-agent
       - name: Query the ROS wheel workload through Grafana
         run: |
           docker run --rm --network host -e ROS_DOMAIN_ID=63 -v "$PWD:/workspace:ro" -w /workspace \
-            ros:lyrical-ros-base bash -ec '
+            ros:lyrical-ros-core@sha256:748f9a572881c3af47f2f98750d57c1b548a8a3311a0e52dae8d61deff09820c bash -ec '
               apt-get update
-              apt-get install -y ros-lyrical-example-interfaces ros-lyrical-std-msgs
+              apt-mark hold ros-lyrical-rclcpp ros-lyrical-rclpy
+              apt-get install -y --no-install-recommends ros-lyrical-example-interfaces ros-lyrical-std-msgs
               source deployment/ros_container_limits.sh
               source /opt/ros/lyrical/setup.bash
-              python3 deployment/live_check.py'
+              python3 deployment/live_check.py --agent target/release/roskva-agent'
       - if: failure()
         run: docker compose -f deployment/compose.yaml logs --tail=100
       - if: always()
         run: docker compose -f deployment/compose.yaml down
   lyrical-linux:
+    needs: build
+    if: ${{ !cancelled() && (inputs.from_release || needs.build.result == 'success') }}
     strategy:
       fail-fast: false
       matrix:
@@ -111,37 +142,42 @@ jobs:
           - runner: ubuntu-24.04-arm
             arch: arm64
     runs-on: ${{ matrix.runner }}
-    container: ros:lyrical-ros-base
+    container: ros:lyrical-ros-core@sha256:748f9a572881c3af47f2f98750d57c1b548a8a3311a0e52dae8d61deff09820c
     timeout-minutes: 45
     env:
+      CMAKE_BUILD_PARALLEL_LEVEL: 2
+      MAKEFLAGS: -j2
       ROS_DOMAIN_ID: 62
       ROSKVA_ARTIFACT_DIR: /tmp/roskva-profile
     steps:
+      - name: Install Git and Lyrical fixture dependencies
+        run: |
+          apt-get update
+          apt-mark hold ros-lyrical-rclcpp ros-lyrical-rclpy
+          apt-get install -y --no-install-recommends \
+            build-essential cmake curl git libssl-dev openssl strace unzip python3-venv python3-colcon-common-extensions \
+            ros-lyrical-ament-cmake-gen-version-h ros-lyrical-ament-cmake-ros ros-lyrical-rclcpp-components \
+            ros-lyrical-example-interfaces ros-lyrical-statistics-msgs ros-lyrical-std-srvs ros-lyrical-std-msgs \
+            ros-lyrical-rmw-fastrtps-cpp ros-lyrical-sros2
+          python3 -m venv --system-site-packages /tmp/roskva-test
+          /tmp/roskva-test/bin/pip install opentelemetry-proto==1.45.2
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Install candidate build and fixture dependencies
-        run: |
-          apt-get update
-          apt-get install -y build-essential curl git libssl-dev strace unzip python3-venv python3-colcon-common-extensions ros-lyrical-rclcpp-components ros-lyrical-example-interfaces ros-lyrical-std-srvs ros-lyrical-std-msgs ros-lyrical-sros2
-          python3 -m venv --system-site-packages /tmp/roskva-test
-          /tmp/roskva-test/bin/pip install opentelemetry-proto==1.45.2
-      - name: Build release agent with lockfile toolchain
-        shell: bash
-        run: |
-          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o /tmp/rustup-init.sh
-          channel=$(python3 -c 'import tomllib; print(tomllib.load(open("rust-toolchain.toml", "rb"))["toolchain"]["channel"])')
-          sh /tmp/rustup-init.sh -y --profile minimal --no-modify-path --default-toolchain "$channel"
-          "$HOME/.cargo/bin/cargo" build --locked --release
+      - uses: ./.github/actions/release-input
+        with:
+          arch: ${{ matrix.arch }}
       - name: Install and remove the native Ubuntu package
         shell: bash
         run: |
           source deployment/ros_container_limits.sh
           source /opt/ros/lyrical/setup.bash
-          python3 deployment/build_deb.py --output "$ROSKVA_ARTIFACT_DIR"
+          mkdir -p "$ROSKVA_ARTIFACT_DIR"
+          cp dist/inputs/verified-${{ matrix.arch }}/*.deb "$ROSKVA_ARTIFACT_DIR/"
           apt-get install -y "$ROSKVA_ARTIFACT_DIR"/ros-lyrical-roskva-agent_*.deb
           test "$(dpkg-query -W -f='${Version}' ros-lyrical-roskva-agent)" = "$(python3 deployment/versions.py debian)"
           test "$(roskva --version)" = "$(python3 deployment/versions.py cargo)"
+          cmp target/release/roskva-agent /usr/bin/roskva-agent
           (cd /tmp && roskva doctor --launch)
           apt-get remove -y ros-lyrical-roskva-agent
           test ! -e /usr/bin/roskva
@@ -155,10 +191,11 @@ jobs:
           # The archive is a candidate for this runner. Its profile is exercised below.
           python launch/roskva.py profile > launch/profiles/ci-candidate.json
           mkdir -p "$ROSKVA_ARTIFACT_DIR"
-          host_triple=$("$HOME/.cargo/bin/rustc" -vV | sed -n 's/^host: //p')
-          python3 verification/package.py --native-target "$host_triple" --with-client-service-provider --output "$ROSKVA_ARTIFACT_DIR"
+          python3 verification/package.py --native-target "$NATIVE_TARGET" --with-client-service-provider --output "$ROSKVA_ARTIFACT_DIR"
+          python3 deployment/acceptance.py check-kit "$ROSKVA_ARTIFACT_DIR"/roskva-linux-*.zip
           python3 verification/package.py --signal-tests --output "$ROSKVA_ARTIFACT_DIR"
           unzip -q "$ROSKVA_ARTIFACT_DIR/roskva-linux-$(uname -m).zip" -d /tmp/roskva-product
+          cmp target/release/roskva-agent /tmp/roskva-product/roskva-agent
           unzip -q "$ROSKVA_ARTIFACT_DIR/roskva-clock-scope-tests.zip" -d /tmp/roskva-signal-tests
       - name: Exercise Python callbacks and native component dispatch
         shell: bash

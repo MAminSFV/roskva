@@ -1,0 +1,31 @@
+name: Stage the native release agent
+description: Verify the release set and extract the exact executable used for ROS acceptance.
+inputs:
+  arch:
+    description: Debian architecture for this runner
+    required: true
+  standalone:
+    description: Build with the release driver for a standalone subset dispatch
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      if: inputs.standalone != 'true'
+      with:
+        name: verified-${{ inputs.arch }}
+        path: dist/inputs/verified-${{ inputs.arch }}
+    - name: Create native release inputs for this standalone subset
+      if: inputs.standalone == 'true'
+      shell: bash
+      env:
+        ARCH: ${{ inputs.arch }}
+      run: |
+        python3 -B deployment/release.py
+        mkdir -p dist/inputs
+        mv "dist/release/$ARCH" "dist/inputs/verified-$ARCH"
+    - name: Verify the release and expose its executable to the harness
+      shell: bash
+      env:
+        ARCH: ${{ inputs.arch }}
+      run: python3 -B deployment/acceptance.py stage "$ARCH"

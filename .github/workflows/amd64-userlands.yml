@@ -2,6 +2,10 @@ name: Native AMD64 Lyrical userlands
 on:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      from_verify:
+        type: boolean
+        required: true
 permissions:
   contents: read
 
@@ -26,11 +30,15 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Build and seal the candidate
+      - uses: ./.github/actions/release-input
+        with:
+          arch: amd64
+          standalone: ${{ !inputs.from_verify }}
+      - name: Seal the release agent with the qualification tools
         run: |
           test "$(uname -m)" = x86_64
-          cargo build --locked --release
           python3 verification/package.py --native-target x86_64-unknown-linux-gnu --output "$RUNNER_TEMP/archives"
+          python3 deployment/acceptance.py check-kit "$RUNNER_TEMP"/archives/roskva-linux-*.zip
           mkdir results
           cp "$RUNNER_TEMP"/archives/*.zip results/
           (cd results && sha256sum *.zip > archive.sha256)

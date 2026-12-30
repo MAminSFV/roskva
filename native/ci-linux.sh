@@ -8,19 +8,10 @@ if [[ "${ROS_DISTRO:-}" != lyrical ]]; then
   echo "Activate ROS 2 Lyrical first" >&2
   exit 2
 fi
-stock_version=$(python3 - <<'PY'
-import xml.etree.ElementTree as ET
-from pathlib import Path
-from ament_index_python.packages import get_package_share_directory
-from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
-version = ET.parse(Path(get_package_share_directory("rclcpp")) / "package.xml").findtext("version")
-if version not in ("32.0.3", "32.0.4"):
-    raise SystemExit(f"Unsupported native source profile: installed rclcpp {version}")
-print(version)
-PY
-)
-
-stock_runtime="$(ros2 pkg prefix rclcpp)/lib/librclcpp.so"
+python3 -c 'from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest'
+stock_prefix="$(ros2 pkg prefix rclcpp)"
+stock_version=$(python3 "$repo_dir/adapters/rclcpp/stock_version.py" "$stock_prefix/share/rclcpp/package.xml")
+stock_runtime="$stock_prefix/lib/librclcpp.so"
 run_dir="$(mktemp -d)"
 echo "Wheel build and evidence directory: $run_dir"
 agent="${ROSKVA_AGENT:-$repo_dir/target/release/roskva-agent}"

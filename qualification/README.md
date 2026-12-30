@@ -2,6 +2,10 @@
 
 Start with [support and limits](../docs/readiness.md). The [acceptance scenarios](../docs/acceptance-tests.md) define pass criteria. The [release policy](../docs/releasing.md#release-policy) defines which evidence a release needs. Numbered candidates defer physical timing qualification. Stable releases require independent review of both [V5 campaigns](timing.md).
 
+[Full ROS acceptance](../.github/workflows/verify.yml) uses the agent from each native release ZIP. Run the installed Lyrical and Docker trials on the [pinned ROS core image](../deployment/release-images.json). Unknown rclcpp versions fail before building the companion.
+
+The Ubuntu shutdown audit checks both normal and instrumented launches. At the wait-set constructor, the unhandled reference must reproduce the invalid-context error and the example must exit cleanly. At the loop boundary both must exit cleanly.
+
 ## Choose a check
 
 Run from the repository root. `just verify` and `just smoke` exercise the portable paths without ROS. `just qualify` lists the targets below. Use `just qualify TARGET --help` in the target environment for exact options. Listing runs no campaign.

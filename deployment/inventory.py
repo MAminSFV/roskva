@@ -131,7 +131,7 @@ QUALIFICATION_FILES = (
     "qualification/security/policy.xml", "deployment/release-images.json",
     "native/tests/fixtures/multi-threaded-intra.json", "native/tests/dispatch-timing-limits.json",
     "adapters/rclpy/client_service_provider.py", "native/client_service_provider/CMakeLists.txt", "adapters/rclcpp/LICENSE.rclcpp",
-    ".github/actionlint.yaml", "pyproject.toml", "deployment/python/requirements.txt",
+    ".github/actionlint.yaml", ".github/actions/release-input/action.yml", "pyproject.toml", "deployment/python/requirements.txt",
 )
 
 

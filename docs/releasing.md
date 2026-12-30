@@ -36,7 +36,7 @@ The [web guide builder](../deployment/webdocs.py) renders `GETTING_STARTED.md` i
 
 ## Python and Cargo packages
 
-Use the wheel for the full operator experience and the crate for the standalone agent. Both derive their [package versions](package-ownership.md#candidate-versions) from [Cargo.toml](../Cargo.toml). For the candidate, the installed Python distribution reports `0.1.0rc1` while the CLI and runtime manifest report `0.1.0-rc.1`. The registry builds run locally and are independent of the GitHub release job.
+Use the wheel for the full operator experience and the crate for the standalone agent. Both derive their [package versions](package-ownership.md#candidate-versions) from [Cargo.toml](../Cargo.toml). For the candidate, the installed Python distribution reports `0.1.0rc2` while the CLI and runtime manifest report `0.1.0-rc.2`. The registry builds run locally and are independent of the GitHub release job.
 
 ### Python wheel
 
@@ -117,6 +117,10 @@ Both paths require the two native builds, independent rebuilds, full ROS accepta
 
 GitHub [requires the workflow file on the default branch](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#onworkflow_dispatch) for manual dispatch. Select the intended commit and run the release workflow with `publish` disabled. The resulting test packages carry no callback or timing qualification. The artifacts expire after three days. This rehearsal uses hosted runners.
 
+To exercise the complete matrix without signing or publishing, dispatch [Full ROS acceptance](../.github/workflows/verify.yml) on the candidate branch. It builds the release packages once per CPU, including the independent rebuild, then passes that run’s `verified-amd64` and `verified-arm64` archives to the tests. A publishing run supplies its own pair to the same checks.
+
+Each job verifies the revision, architecture, checksums and provenance before extracting the agent. The qualification kits add test tools and record the original agent hash. The Lyrical jobs install the release Debian file and compare its executable with the ZIP. A standalone Docker or Ubuntu subset builds fresh packages with the same release driver.
+
 For either release type, use a clean checkout of the exact intended revision. Set `INPUTS` to an absolute path outside the checkout. Extract each workflow artifact into its own `$INPUTS/verified-amd64/` or `$INPUTS/verified-arm64/` directory and keep the original files. Check both manifests and keep a private copy of the inputs.
 
 ```sh
@@ -184,7 +188,7 @@ python3 deployment/qualification.py verify --products "$INPUTS" --output "$REVIE
 
 Before the first public release, verify the [maintainer identity and notice bundle](package-ownership.md), confirm both runner types are available, and restrict access to version tags, release workflow changes and the GitHub `release` environment. Stable promotion also requires the independent reviewer public key. Keep that gate locked until a reviewer provides the key.
 
-For an explicitly authorized publication, select the existing tag matching the Cargo version, such as `v0.1.0-rc.1`. Use the [RC review inputs](#release-candidate-review) for candidates. For stable releases enable `publish`, supply `TIMING_RECEIPT` as `timing_receipt` and `TIMING_SIGNATURE` as `timing_signature`, and leave both RC inputs empty. All evidence inputs are public. The same run must pass both native builds and [full ROS acceptance](../.github/workflows/verify.yml) at the tag commit. This includes the [six Docker combinations](../.github/workflows/docker-dropin.yml), portable, live ROS, Grafana and AMD64 userland checks.
+For an explicitly authorized publication, select the existing tag matching the Cargo version, such as `v0.1.0-rc.2`. Use the [RC review inputs](#release-candidate-review) for candidates. For stable releases enable `publish`, supply `TIMING_RECEIPT` as `timing_receipt` and `TIMING_SIGNATURE` as `timing_signature`, and leave both RC inputs empty. All evidence inputs are public. The same run must pass both native builds and [full ROS acceptance](../.github/workflows/verify.yml) at the tag commit. This includes the [six Docker combinations](../.github/workflows/docker-dropin.yml), portable, live ROS, Grafana and AMD64 userland checks.
 
 Candidate drafts and releases are marked as prereleases and excluded from Latest. Stable tags keep the ordinary GitHub release behavior. The Debian asset uses the Debian version. ZIPs, provenance and review records use the Cargo version.
 
@@ -194,7 +198,7 @@ The release includes per-architecture runtime ZIPs, work kits, Debian packages, 
 
 ```sh
 repo=MAminSFV/roskva
-tag=v0.1.0-rc.1
+tag=v0.1.0-rc.2
 identity="https://github.com/$repo/.github/workflows/release.yml@refs/tags/$tag"
 issuer=https://token.actions.githubusercontent.com
 cosign verify-blob --certificate-identity "$identity" --certificate-oidc-issuer "$issuer" \
