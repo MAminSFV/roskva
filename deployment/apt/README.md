@@ -1,25 +1,20 @@
 # Signed APT distribution
 
-The repository serves `ros-lyrical-roskva-agent` for Ubuntu 26.04 on AMD64 and ARM64. It contains Debian packages and static APT metadata. The build and test commands never upload files. No public URL is assumed.
+[The Roskva repository](https://maminsfv.github.io/roskva/apt/) serves `ros-lyrical-roskva-agent` for Ubuntu 26.04 on AMD64 and ARM64. The `rc` suite is for supervised evaluation. RC3 uses Debian version `0.1.0~rc.3-1`. The stable suite is reserved for future releases.
 
 ## Install on a CI runner
 
-Use Bash, curl, CA certificates and APT. Start with a Lyrical runner or configure the Ubuntu and ROS repositories and refresh their package lists so APT can resolve `ros-lyrical-rclpy` and `ros-lyrical-ros2launch`. Use a reviewed copy of [install.sh](install.sh) from a pinned checkout. Set `ROSKVA_APT_URL` to the approved HTTPS repository root and pin `ROSKVA_APT_KEY_SHA256` independently in your pipeline configuration.
+Use Bash, curl, CA certificates, GNU coreutils and APT 3.1 or later. Start with ROS 2 Lyrical or configure the [Ubuntu and ROS sources](https://docs.ros.org/en/lyrical/Installation/Ubuntu-Install-Debs.html) and refresh package lists for `ros-lyrical-rclpy` and `ros-lyrical-ros2launch`.
+
+Save these values from a reviewed source revision in your CI configuration. Keep both checksums independent of the download host.
 
 ```bash
-set -eo pipefail
-sudo -n bash deployment/apt/install.sh \
-  --repo "${ROSKVA_APT_URL:?}" \
-  --key-sha256 "${ROSKVA_APT_KEY_SHA256:?}" \
-  --version v0.1.0-rc.3
-source /opt/ros/lyrical/setup.bash
-roskva --version
-roskva doctor
+ROSKVA_APT_URL=https://maminsfv.github.io/roskva/apt
+ROSKVA_APT_KEY_SHA256=fbb66c6ad1692d1bf0a19fd20055c323b500ca3a11664de99300b71ec8ea26b3
+ROSKVA_INSTALLER_SHA256=a77373a8b779f43985c909d97309f3153c6982c263092ed95acca5db7b2e7823
 ```
 
-Omit `sudo -n` for a root runner. Pass a release version, Git tag or full Debian version. Both `0.1.0-rc.3` and `v0.1.0-rc.3` select `0.1.0~rc.3-1` from suite `rc`. Stable `0.1.0` selects `0.1.0-1` from suite `stable`. Supply the complete Debian version to select another packaging revision. Debian orders RCs before the corresponding final release. A host with a newer final version should use a fresh environment for the RC trial. A missing version fails. APT downloads the exact package using isolated indexes and a [repository-specific Signed-By key](https://manpages.debian.org/trixie/apt/sources.list.5.en.html). Only dependency resolution uses the regular system sources. The script removes temporary lists and keys on exit. The installed package remains available to subsequent steps.
-
-For a standalone script download, pin both checksums through a trusted channel. A checksum downloaded from the same location as the script does not establish trust. Verify the script before running it with privileges.
+Run the following in the same shell. Omit `sudo -n` on a root runner. If you already have [install.sh](install.sh) from the reviewed checkout, run it directly with the same arguments.
 
 ```bash
 (
@@ -30,37 +25,37 @@ For a standalone script download, pin both checksums through a trusted channel. 
   curl -q -fsS --proto '=https' -o install.sh "${ROSKVA_APT_URL:?}/install.sh" &&
     printf '%s  install.sh\n' "${ROSKVA_INSTALLER_SHA256:?}" | sha256sum --strict --check - &&
     sudo -n bash ./install.sh --repo "$ROSKVA_APT_URL" \
-      --key-sha256 "${ROSKVA_APT_KEY_SHA256:?}" --version 0.1.0~rc.3-1
+      --key-sha256 "${ROSKVA_APT_KEY_SHA256:?}" --version v0.1.0-rc.3
 )
 ```
 
+```bash
+source /opt/ros/lyrical/setup.bash
+roskva --version
+roskva doctor --strict --launch
+```
+
+The installer accepts a tag, release version or full Debian version. It uses isolated indexes, a repository-specific `Signed-By` key and a package allowlist. It fails if the requested version is absent. Only dependencies use your normal system sources. Temporary keys and lists are removed, leaving the installed package available to later steps.
+
 ### Long-lived installations
 
-Add `--persist` to install the scoped key under `/etc/apt/keyrings/` and write `/etc/apt/sources.list.d/roskva.sources` after a successful installation. Subsequent `sudo apt-get update` and `sudo apt-get install ros-lyrical-roskva-agent` use the configured repository. Persistent clients follow updates in the chosen suite. To move from the RC suite to stable, rerun the installer with the stable version and `--persist` once that version is available. Remove the package with `sudo apt-get remove ros-lyrical-roskva-agent`. To unsubscribe, remove the dedicated source file and its referenced key if no other source uses it, then refresh APT.
+Add `--persist` to follow the selected suite. The installer writes a scoped key in `/etc/apt/keyrings/`, a Deb822 source at `/etc/apt/sources.list.d/roskva.sources` and a priority 100 pin at `/etc/apt/preferences.d/roskva.pref`. Only the Roskva package is eligible from this repository. Run `sudo apt-get update` and `apt-cache policy ros-lyrical-roskva-agent` to inspect candidates. Moving to stable will require selecting a stable version explicitly.
 
-## Build a snapshot manually
+Remove the package with `sudo apt-get remove ros-lyrical-roskva-agent`. To unsubscribe, remove the dedicated source, preference and its referenced key if unused elsewhere, then refresh APT.
 
-Use Linux with Python 3.11+, dpkg-deb, GnuPG, gpgv and just. From a clean release checkout, [verify the signed release checksums](../../docs/releasing.md#github-releases-publication) before staging. Use the downloaded release directory containing both native installers and `SHA256SUMS`. The builder checks each file against that manifest. Authenticating the manifest is a separate prerequisite for production.
+## Renew and publish
 
-Use the full primary fingerprint of a dedicated operator-managed signing key. Keep private material outside the checkout. With `APT_FINGERPRINT` and `RELEASE_DIR` set, choose a new output directory.
+The [read-only monitor](../../.github/workflows/apt-health.yml) runs daily at 07:37 UTC and on demand. It verifies the pinned key, both OpenPGP signatures and all four by-hash indexes. Check failed-run notifications. The 30-day metadata requires **manual renewal** even without a new package. The workflow fails when nine days remain, reports a critical alert at seven days and rejects expired metadata. Never disable expiry checks.
 
-```bash
-snapshot="dist/apt-$(date -u +%Y%m%dT%H%M%SZ)"
-just package-apt "$RELEASE_DIR" "$APT_FINGERPRINT" "$snapshot"
-```
-
-To retain earlier pinned versions, run `python3 deployment/apt/repository.py` with repeated `--packages DIR` arguments, `--fingerprint` and `--output`. Supply complete matching architecture pairs. Do not reuse a package version for different bytes.
-
-The builder keeps stable and RC indexes separate, even in a mixed snapshot. Each input version needs both architectures. Include earlier stable inputs when updating an existing repository so its stable clients keep their suite. The standalone installer ships alongside `LICENSE` and `NOTICE` at the snapshot root. The builder emits `pool/main/` and, for each populated suite, both package indexes, a SHA-256 Release manifest, inline and detached OpenPGP signatures, `roskva.gpg`, `install.sh` and `.nojekyll`. It verifies both signatures before exposing the output. Retain the printed SHA-256 pins for the public key and installer. The metadata expires after 30 days. Refresh and re-sign before expiry even if packages are unchanged. Rotate keys by distributing an independently verified new pin and updating persistent clients before retiring the previous snapshot.
-
-## Rehearse and publish
-
-Use a disposable signing key for rehearsals. Keep the snapshot private. On each native Docker host with the pinned ROS base cached, use the identical snapshot and full Debian version.
+1. From a clean checkout with Python 3.11+, dpkg-deb, GnuPG, gpgv and just, [authenticate the release files](../../docs/releasing.md#github-releases-publication). Set `RELEASE_DIR` to their directory. Keep both architectures for every published version. Never replace the bytes of an existing version.
+2. Keep the signing key on the maintainer machine. The primary fingerprint is `DA110633A0F8358953D9F9EE08C7114D19160F51`. Verify it independently before setting `APT_FINGERPRINT`. Use only disposable keys for private rehearsals.
+3. For an initial snapshot, run `just package-apt "$RELEASE_DIR" "$APT_FINGERPRINT" "$SNAPSHOT"` with a fresh output path. For updates, pass each previously published package directory via `--packages` and the last two distinct, verified snapshot roots via `--previous` when available. This preserves cached by-hash requests across deployments.
 
 ```bash
-just smoke-apt "$snapshot" "$ROSKVA_APT_KEY_SHA256" 0.1.0~rc.3-1
+python3 -B deployment/apt/repository.py --packages "$RELEASE_DIR" \
+  --previous "$PREVIOUS" --fingerprint "$APT_FINGERPRINT" --output "$SNAPSHOT"
+python3 -B deployment/apt/monitor.py --snapshot "$SNAPSHOT"
 ```
 
-The smoke test serves HTTPS on loopback inside a network-isolated container. It checks both signatures, failure paths, ROS diagnostics, temporary and persistent setup, package-name installation and removal. It requires the installer in the snapshot to match the checkout. The production URL and dependency downloads on a minimal host need separate checks.
-
-Publication is manual and subject to the [release gates](../../docs/releasing.md). Once authorized, deploy only the approved snapshot contents to a static HTTPS root, such as a dedicated GitHub Pages site. Publish the complete tree together and preserve older versions needed by pinned clients. Never deploy the source checkout, private key directory or rehearsal files. Verify the live endpoint from a clean runner after publication.
+4. Compare the emitted key and installer pins with the reviewed values. Run `just smoke-apt "$SNAPSHOT" "$ROSKVA_APT_KEY_SHA256" 0.1.0~rc.3-1` against the same signed tree on both native Linux hosts. Exercise key rotation separately and distribute updated pins before changing the trusted key.
+5. Publish only the verified snapshot under `apt/` on `gh-pages`, with a root `.nojekyll`. Commit the whole tree together. Never upload a source checkout, private key or rehearsal. After Pages deploys, run `python3 -B deployment/apt/monitor.py` and test the public installer on both architectures. Add a separate `--suite stable` check when stable packages ship.

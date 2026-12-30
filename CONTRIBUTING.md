@@ -15,6 +15,8 @@ The focused test exercises the observer without ROS. [The recipes](justfile) run
 
 ## Continuous integration
 
+The separate [APT health check](.github/workflows/apt-health.yml) verifies signed metadata daily. Only the maintainer can [renew the snapshot](deployment/apt/README.md#renew-and-publish).
+
 | Tier | When it runs | Checks |
 |---|---|---|
 | 1 · [Fast checks](.github/workflows/ci.yml) | Branch pushes | One Ubuntu AMD64 job runs actionlint, Rust formatting and Clippy, Python and Bash syntax checks, a locked test build, unit tests and portable regressions. These include the release and promotion simulations. |

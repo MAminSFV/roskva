@@ -88,6 +88,8 @@ class SnapshotTests(unittest.TestCase):
             apt.build([self.packages], self.output, self.key)
         for name in ("LICENSE", "NOTICE"):
             self.assertEqual((self.output / name).read_bytes(), (ROOT / name).read_bytes())
+        for name in ("install.sh", "index.html"):
+            self.assertEqual((self.output / name).read_bytes(), (ROOT / "deployment/apt" / name).read_bytes())
         self.assertEqual([call.args[1].name for call in sign.call_args_list], ["rc", "stable"])
         for channel in ("stable", "rc"):
             suite = self.output / "dists" / channel
