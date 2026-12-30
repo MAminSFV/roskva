@@ -21,6 +21,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - name: Isolate Rust from the ARM64 runner's preinstalled toolchains
+        if: runner.arch == 'ARM64'
+        run: echo "RUSTUP_HOME=$RUNNER_TEMP/roskva-rustup" >> "$GITHUB_ENV"
       - run: bash deployment/ci-tool.sh just
       - run: just verify
       - name: Exercise native recorder admission and ticket wraparound
