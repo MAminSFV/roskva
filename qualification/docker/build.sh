@@ -28,7 +28,7 @@ colcon build --merge-install --install-base /opt/wheel --base-paths /src/native/
 tar -C /opt -czf /artifacts/wheel.tar.gz wheel
 sha256sum /opt/wheel/lib/libwheel_components.so >> /artifacts/stock.sha256
 cd /build/private
-version=$(python -c 'import xml.etree.ElementTree as E; print(E.parse("/opt/ros/lyrical/share/rclcpp/package.xml").findtext("version"))')
+version=$(python /src/adapters/rclcpp/stock_version.py /opt/ros/lyrical/share/rclcpp/package.xml)
 git clone --depth=1 --branch "$version" https://github.com/ros2/rclcpp upstream
 python /src/adapters/rclcpp/prepare.py --version "$version" upstream src/rclcpp
 colcon build --base-paths src --packages-select rclcpp --cmake-args -DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Release

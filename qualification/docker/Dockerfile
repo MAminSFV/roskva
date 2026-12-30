@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Lyrical ros-core multi-architecture index (Ubuntu 26.04).
 FROM ros:lyrical-ros-core@sha256:748f9a572881c3af47f2f98750d57c1b548a8a3311a0e52dae8d61deff09820c AS runtime
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN apt-get update && apt-mark hold ros-lyrical-rclcpp ros-lyrical-rclpy && \
+    apt-get install -y --no-install-recommends \
     unzip python3-venv openssl ros-lyrical-example-interfaces ros-lyrical-statistics-msgs \
     ros-lyrical-std-srvs ros-lyrical-rclcpp-components ros-lyrical-sros2 \
     ros-lyrical-rmw-fastrtps-cpp ros-lyrical-rmw-cyclonedds-cpp ros-lyrical-rmw-zenoh-cpp \

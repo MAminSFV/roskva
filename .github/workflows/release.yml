@@ -56,50 +56,18 @@ jobs:
           TIMING_SIGNATURE: ${{ inputs.timing_signature }}
         run: python3 deployment/rc_review.py preflight
 
-  acceptance:
-    needs: preflight
-    if: ${{ inputs.publish && github.ref_type == 'tag' }}
-    uses: ./.github/workflows/verify.yml
-
   build:
     needs: preflight
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {arch: amd64, runner: ubuntu-24.04}
-          - {arch: arm64, runner: ubuntu-24.04-arm}
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - name: Isolate Rust from the ARM64 runner's preinstalled toolchains
-        if: runner.arch == 'ARM64'
-        run: echo "RUSTUP_HOME=$RUNNER_TEMP/roskva-rustup" >> "$GITHUB_ENV"
-      - run: bash deployment/ci-tool.sh just
-      - run: just verify
-      - run: just release
-      - name: Verify the package set before transfer
-        working-directory: dist/release/${{ matrix.arch }}
-        run: sha256sum --check SHA256SUMS
-      - name: Record interim scope
-        if: ${{ !inputs.publish }}
-        run: echo 'Observer-only pilot candidate. No callback or timing qualification is claimed.' >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: verified-${{ matrix.arch }}
-          path: |
-            dist/release/${{ matrix.arch }}/roskva-runtime-*.zip
-            dist/release/${{ matrix.arch }}/roskva-work-kit-*.zip
-            dist/release/${{ matrix.arch }}/ros-lyrical-roskva-agent_*.deb
-            dist/release/${{ matrix.arch }}/*-runtime.spdx.json
-            dist/release/${{ matrix.arch }}/*-provenance.json
-            dist/release/${{ matrix.arch }}/SHA256SUMS
-          if-no-files-found: error
-          retention-days: 3
-          compression-level: 6
+    uses: ./.github/workflows/native-build.yml
+    with:
+      publish: ${{ inputs.publish }}
+
+  acceptance:
+    needs: build
+    if: ${{ inputs.publish && github.ref_type == 'tag' }}
+    uses: ./.github/workflows/verify.yml
+    with:
+      from_release: true
 
   promote:
     needs: [build, acceptance]

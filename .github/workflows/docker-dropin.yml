@@ -7,6 +7,10 @@ on:
         type: boolean
         default: false
   workflow_call:
+    inputs:
+      from_verify:
+        type: boolean
+        required: true
 permissions:
   contents: read
 
@@ -28,10 +32,10 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Isolate Rust from the ARM64 runner's preinstalled toolchains
-        if: runner.arch == 'ARM64'
-        run: echo "RUSTUP_HOME=$RUNNER_TEMP/roskva-rustup" >> "$GITHUB_ENV"
-      - run: cargo build --locked --release
+      - uses: ./.github/actions/release-input
+        with:
+          arch: ${{ matrix.cpu }}
+          standalone: ${{ !inputs.from_verify }}
       - name: Build operator image and separate maintainer toolchain
         run: |
           docker build --target runtime -t roskva-runtime qualification/docker
@@ -41,10 +45,10 @@ jobs:
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/dropin"
-          triple=$(rustc -vV | sed -n 's/^host: //p')
           docker run --rm --entrypoint bash -e MAKEFLAGS=-j2 -e CMAKE_BUILD_PARALLEL_LEVEL=2 \
             -v "$PWD:/src:ro" -v "$PWD/target:/cargo:ro" -v "$RUNNER_TEMP/dropin:/artifacts" \
-            roskva-builder /src/qualification/docker/build.sh "$triple"
+            roskva-builder /src/qualification/docker/build.sh "$NATIVE_TARGET"
+          python3 deployment/acceptance.py check-kit "$RUNNER_TEMP"/dropin/roskva-linux-*.zip
           cd "$RUNNER_TEMP/dropin"
           docker image inspect roskva-runtime > runtime-image.json
           docker save roskva-runtime | gzip -1 > runtime.tar.gz
