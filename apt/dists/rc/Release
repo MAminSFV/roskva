@@ -1,0 +1,14 @@
+Origin: Roskva
+Label: Roskva
+Suite: rc
+Codename: rc
+Date: Wed, 30 Dec 2026 15:23:37 GMT
+Valid-Until: Fri, 29 Jan 2027 15:23:37 GMT
+Architectures: amd64 arm64
+Components: main
+Acquire-By-Hash: yes
+SHA256:
+ 91d5d212e42f6e24a29a22957b4e8f79e29baa109e7cb4fef33c8941335fe591 565 main/binary-amd64/Packages
+ 729d72a5a113e0994f9a31b6fb005f3c4ea8fff617da8bafbfdfbc4d12fe78eb 411 main/binary-amd64/Packages.gz
+ d53f9c5380d7b4cd098a52a451c599909c0a1e2908dcca7f6542a55ac3d09fc6 565 main/binary-arm64/Packages
+ e317e58134e3760cc411ffadebe53b0b7988a719b51fe42468c0f2c4305bb825 409 main/binary-arm64/Packages.gz
