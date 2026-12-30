@@ -1,9 +1,11 @@
 # SPDX-FileCopyrightText: 2026 M. Amin Safavi
 # SPDX-License-Identifier: Apache-2.0
 """Guard hosted runner usage and the path from acceptance to publication."""
+import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -203,21 +205,58 @@ class WorkflowTests(unittest.TestCase):
 
     def test_arm64_rustup_is_isolated_before_the_first_host_build(self):
         for workflow, name in (("native-build", "build"), ("verify", "portable")):
-            with self.subTest(workflow=workflow), tempfile.TemporaryDirectory() as temp:
+            with self.subTest(workflow=workflow):
                 steps = self.workflows[workflow]["jobs"][name]["steps"]
                 first = next(i for i, step in enumerate(steps)
                              if step.get("run", "").startswith(("cargo ", "rustc ", "just ")))
-                setup = [s for s in steps[:first] if "RUSTUP_HOME" in s.get("run", "")]
-                self.assertEqual(len(setup), 1)
-                self.assertEqual(setup[0]["if"], "runner.arch == 'ARM64'")
-                output = Path(temp) / "job env"
-                runner = Path(temp) / "runner temp"
-                runner.mkdir()
-                env = dict(os.environ, RUNNER_TEMP=str(runner), GITHUB_ENV=str(output))
-                subprocess.run(["bash", "-euc", setup[0]["run"]], env=env, check=True)
-                key, value = output.read_text().strip().split("=", 1)
-                self.assertEqual(key, "RUSTUP_HOME")
-                self.assertEqual(Path(value).resolve().parent, runner.resolve())
+                setup, = [s for s in steps[:first] if s.get("run") == "bash deployment/ci-rust-arm64.sh"]
+                self.assertEqual(setup["if"], "runner.arch == 'ARM64'")
+
+    @unittest.skipUnless(shutil.which("sha256sum"), "requires sha256sum")
+    def test_arm64_bootstrap_verifies_installer_and_ignores_stale_runner_state(self):
+        with tempfile.TemporaryDirectory() as temp:
+            tools = Path(temp)
+            runner = tools / "runner temp"
+            runner.mkdir()
+            for name in ("bash", "chmod", "cp", "mkdir", "mktemp", "sha256sum"):
+                (tools / name).symlink_to(shutil.which(name))
+            curl = tools / "curl"
+            curl.write_text('#!/bin/sh\nwhile [ "$#" -gt 1 ]; do\n'
+                            '  case "$1" in -o|--output) exec cp "$HOME/fixture" "$2" ;; esac\n'
+                            '  shift\ndone\nexit 1\n')
+            curl.chmod(0o755)
+            fixture = tools / "fixture"
+            fixture.write_text('#!/bin/sh\nprintf "%s\\n" "$RUSTUP_HOME" "$CARGO_HOME" "$*" > "$HOME/call"\n')
+            # Substitute only the digest, so the real checksum gate runs offline.
+            script = (ROOT / "deployment/ci-rust-arm64.sh").read_text()
+            script, count = re.subn(r"\b[0-9a-f]{64}\b", hashlib.sha256(fixture.read_bytes()).hexdigest(), script)
+            self.assertEqual(count, 1)
+            output, path, call = tools / "env", tools / "path", tools / "call"
+            env = dict(PATH=temp, HOME=temp, RUNNER_TEMP=str(runner), GITHUB_ENV=str(output), GITHUB_PATH=str(path))
+            for _ in range(2):
+                output.write_text("")
+                path.write_text("")
+                result = subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                homes = dict(line.split("=", 1) for line in output.read_text().splitlines())
+                rustup, cargo, args = call.read_text().splitlines()
+                self.assertEqual((rustup, cargo), (homes["RUSTUP_HOME"], homes["CARGO_HOME"]))
+                self.assertIn("-y", args.split())
+                self.assertIn("--no-modify-path", args.split())
+                self.assertIn("--default-toolchain none", args)
+                self.assertEqual(path.read_text().strip(), f"{cargo}/bin")
+                for key in ("RUSTUP_HOME", "CARGO_HOME"):
+                    self.assertNotEqual(homes[key], env.get(key))
+                    home = Path(homes[key]).resolve()
+                    self.assertIn(runner.resolve(), home.parents)
+                    home.mkdir(exist_ok=True)
+                    (home / "stale").touch(exist_ok=False)
+                env.update(homes)
+                call.unlink()
+            fixture.write_text(fixture.read_text() + "# changed\n")
+            result = subprocess.run(["bash", "-c", script], env=env, capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse(call.exists())
 
     def test_release_step_requires_matching_cargo_tag(self):
         step, = [s for s in self.workflows["release"]["jobs"]["preflight"]["steps"]
