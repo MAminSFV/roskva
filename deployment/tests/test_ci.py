@@ -42,11 +42,11 @@ class WorkflowTests(unittest.TestCase):
                                 capture_output=True)
         self.assertEqual(result.stdout.splitlines(), paths)
 
-    def test_only_one_automatic_job_and_no_tag_or_docs_only_builds(self):
+    def test_only_one_push_or_pr_job_and_no_tag_or_docs_only_builds(self):
         for name, workflow in self.workflows.items():
             with self.subTest(name=name):
                 events = workflow["on"]
-                if name != "ci":
+                if name not in ("ci", "apt-health"):
                     self.assertLessEqual(set(events), {"workflow_dispatch", "workflow_call"})
         self.assertEqual(set(self.ci["on"]), {"push", "pull_request"})
         for event, branches in (("push", ["**"]), ("pull_request", ["main"])):
@@ -62,6 +62,22 @@ class WorkflowTests(unittest.TestCase):
         self.assertNotIn("docker", commands(self.fast))
         self.assertNotIn("just release", commands(self.fast))
         self.assertTrue(all(scope == "read" for scope in self.ci["permissions"].values()))
+
+    def test_daily_apt_monitor_is_read_only_and_never_publishes(self):
+        workflow = self.workflows["apt-health"]
+        self.assertEqual(set(workflow["on"]), {"schedule", "workflow_dispatch"})
+        self.assertEqual(workflow["on"]["schedule"], [{"cron": "37 7 * * *"}])
+        self.assertEqual(workflow["permissions"], {"contents": "read"})
+        job, = workflow["jobs"].values()
+        self.assertEqual(job["runs-on"], "ubuntu-24.04")
+        self.assertLessEqual(job["timeout-minutes"], 5)
+        self.assertNotIn("permissions", job)
+        self.assertNotIn("strategy", job)
+        checkout, monitor = job["steps"]
+        self.assertRegex(checkout["uses"], r"^actions/checkout@[0-9a-f]{40}$")
+        self.assertIs(checkout["with"]["persist-credentials"], False)
+        self.assertEqual(monitor["run"], "python3 deployment/apt/monitor.py")
+        self.assertFalse(monitor.get("continue-on-error"))
 
     def test_lint_tests_smoke_and_coverage_routing(self):
         steps = self.fast["steps"]
