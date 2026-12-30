@@ -1,4 +1,4 @@
-# Package ownership for v0.1.0-rc.1
+# Package ownership for v0.1.0-rc.2
 
 M. Amin Safavi owns the original Roskva code and documentation and is the intended individual publisher. The current maintainer identity is `M. Amin Safavi <39574137+MAminSFV@users.noreply.github.com>`. This GitHub address protects the owner's private email. It cannot receive support requests. Choose a monitored contact before external support begins.
 
@@ -18,10 +18,10 @@ These are planned publication targets. Verify registry ownership at publication 
 
 | Surface | Version |
 |---|---|
-| Cargo, native agent, CLI, manifests, qualification and provenance | `0.1.0-rc.1` |
-| Git tag and GitHub prerelease | `v0.1.0-rc.1` |
-| Python wheel and installed metadata | `0.1.0rc1` |
-| Debian and signed APT suite `rc` | `0.1.0~rc.1-1` |
+| Cargo, native agent, CLI, manifests, qualification and provenance | `0.1.0-rc.2` |
+| Git tag and GitHub prerelease | `v0.1.0-rc.2` |
+| Python wheel and installed metadata | `0.1.0rc2` |
+| Debian and signed APT suite `rc` | `0.1.0~rc.2-1` |
 
 For later releases, update Cargo.toml and the matching root entry in Cargo.lock. [Refresh the notices](#reproduce-the-bundle) even if only the root package version changed. Run the local package checks before tagging. Each release needs fresh evidence from the approved revision. Keep the numeric ROS test fixture versions independent.
 

@@ -2,7 +2,7 @@
 
 Roskva brings OpenTelemetry to ROS 2 Lyrical without changing your nodes. A Python observer counts visible nodes and endpoints, tracks selected topics and reads service events when introspection is available. A Rust agent exports metrics, logs and traces over OTLP/HTTP.
 
-**0.1.0-rc.1 is for supervised evaluation on Ubuntu 26.04, AMD64 and ARM64.** Keep safety and deadline decisions independent of the telemetry. See [support and limits](docs/readiness.md).
+**0.1.0-rc.2 is for supervised evaluation on Ubuntu 26.04, AMD64 and ARM64.** Keep safety and deadline decisions independent of the telemetry. See [support and limits](docs/readiness.md).
 
 ## Try it from source
 

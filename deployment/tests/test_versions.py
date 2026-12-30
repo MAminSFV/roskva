@@ -19,9 +19,17 @@ class ReleaseVersionTests(unittest.TestCase):
         tag = subprocess.check_output(["python3", versions.__file__, "tag"], text=True).strip()
         self.assertEqual(tag, "v" + versions.version())
 
+    def test_documented_package_versions_match_current_release(self):
+        cargo = versions.version()
+        guide = (versions.ROOT / "docs/package-ownership.md").read_text()
+        for value in (cargo, "v" + cargo, versions.python_version(cargo), versions.debian_version(cargo)):
+            with self.subTest(version=value):
+                self.assertIn(f"`{value}`", guide)
+
     def test_stable_and_numbered_candidates(self):
         for cargo, python, debian in (
             ("0.1.0-rc.1", "0.1.0rc1", "0.1.0~rc.1-1"),
+            ("0.1.0-rc.2", "0.1.0rc2", "0.1.0~rc.2-1"),
             ("1.20.32-rc.12", "1.20.32rc12", "1.20.32~rc.12-1"),
             ("0.1.0", "0.1.0", "0.1.0-1"),
         ):
@@ -29,7 +37,7 @@ class ReleaseVersionTests(unittest.TestCase):
                 self.assertEqual(versions.python_version(cargo), python)
                 self.assertEqual(versions.debian_version(cargo), debian)
                 self.assertIsNotNone(re.fullmatch(versions.DEBIAN, debian))
-        ordered = ["0.0.9", "0.1.0-rc.2", "0.1.0-rc.10", "0.1.0"]
+        ordered = ["0.0.9", "0.1.0-rc.1", "0.1.0-rc.2", "0.1.0-rc.10", "0.1.0"]
         converted = [Version(versions.python_version(v)) for v in ordered]
         self.assertEqual(converted, sorted(set(converted)))
 
