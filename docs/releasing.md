@@ -36,7 +36,7 @@ The [web guide builder](../deployment/webdocs.py) renders `GETTING_STARTED.md` i
 
 ## Python and Cargo packages
 
-Use the wheel for the full operator experience and the crate for the standalone agent. Both derive their [package versions](package-ownership.md#candidate-versions) from [Cargo.toml](../Cargo.toml). For the candidate, the installed Python distribution reports `0.1.0rc2` while the CLI and runtime manifest report `0.1.0-rc.2`. The registry builds run locally and are independent of the GitHub release job.
+Use the wheel for the full operator experience and the crate for the standalone agent. Both derive their [package versions](package-ownership.md#candidate-versions) from [Cargo.toml](../Cargo.toml). For the candidate, the installed Python distribution reports `0.1.0rc3` while the CLI and runtime manifest report `0.1.0-rc.3`. The registry builds run locally and are independent of the GitHub release job.
 
 ### Python wheel
 
@@ -87,7 +87,7 @@ From a clean checkout, inspect `cargo package --locked --list` for the [agent so
 
 Registry uploads are manual. Follow the [ownership and licensing checklist](package-ownership.md) before distribution. Confirm publisher access, review third-party redistribution and complete the same release approval as the native packages. Rebuild from the approved clean revision, verify both CPU installations and retain hashes. Check the two exact wheels with `python -m twine check --strict` before any separately authorized manual PyPI upload.
 
-Cargo allows only crates.io. Run `cargo publish --dry-run --locked --registry crates-io` and record the crate hash and source commit for approval. For RC2, the Cargo packaging commit follows the immutable GitHub tag. Verify that the Rust sources, protocol and locked dependencies match that tag. If the commit changes, repeat the package checks before manual publication.
+Cargo allows only crates.io. Run `cargo publish --dry-run --locked --registry crates-io` and record the crate hash and source commit for approval. Before uploading, verify that the crate was built from the same commit as the approved GitHub tag. If the commit changes, repeat the package checks and review.
 
 ## Local release rehearsal
 
@@ -190,9 +190,9 @@ python3 deployment/qualification.py verify --products "$INPUTS" --output "$REVIE
 
 ## GitHub Releases publication
 
-Before the first public release, verify the [maintainer identity and notice bundle](package-ownership.md), confirm both runner types are available, and restrict access to version tags, release workflow changes and the GitHub `release` environment. Stable promotion also requires the independent reviewer public key. Keep that gate locked until a reviewer provides the key.
+Before each public release, verify the [maintainer identity and notice bundle](package-ownership.md), confirm both runner types are available, and restrict access to version tags, release workflow changes and the GitHub `release` environment. Stable promotion also requires the independent reviewer public key. Keep that gate locked until a reviewer provides the key.
 
-For an explicitly authorized publication, select the existing tag matching the Cargo version, such as `v0.1.0-rc.2`. Use the [RC review inputs](#release-candidate-review) for candidates. For stable releases enable `publish`, supply `TIMING_RECEIPT` as `timing_receipt` and `TIMING_SIGNATURE` as `timing_signature`, and leave both RC inputs empty. All evidence inputs are public. The same run must pass both native builds and [full ROS acceptance](../.github/workflows/verify.yml) at the tag commit. This includes the [six Docker combinations](../.github/workflows/docker-dropin.yml), portable, live ROS, Grafana and AMD64 userland checks.
+For an explicitly authorized publication, select the existing tag matching the Cargo version, such as `v0.1.0-rc.3`. Use the [RC review inputs](#release-candidate-review) for candidates. For stable releases enable `publish`, supply `TIMING_RECEIPT` as `timing_receipt` and `TIMING_SIGNATURE` as `timing_signature`, and leave both RC inputs empty. All evidence inputs are public. The same run must pass both native builds and [full ROS acceptance](../.github/workflows/verify.yml) at the tag commit. This includes the [six Docker combinations](../.github/workflows/docker-dropin.yml), portable, live ROS, Grafana and AMD64 userland checks.
 
 Candidate drafts and releases are marked as prereleases and excluded from Latest. Stable tags keep the ordinary GitHub release behavior. The Debian asset uses the Debian version. ZIPs, provenance and review records use the Cargo version.
 
@@ -202,7 +202,7 @@ The release includes per-architecture runtime ZIPs, work kits, Debian packages, 
 
 ```sh
 repo=MAminSFV/roskva
-tag=v0.1.0-rc.2
+tag=v0.1.0-rc.3
 identity="https://github.com/$repo/.github/workflows/release.yml@refs/tags/$tag"
 issuer=https://token.actions.githubusercontent.com
 cosign verify-blob --certificate-identity "$identity" --certificate-oidc-issuer "$issuer" \

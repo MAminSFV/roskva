@@ -1,11 +1,11 @@
-# Package ownership for v0.1.0-rc.2
+# Package ownership for v0.1.0-rc.3
 
 M. Amin Safavi owns the original Roskva code and documentation and is the intended individual publisher. The current maintainer identity is `M. Amin Safavi <39574137+MAminSFV@users.noreply.github.com>`. This GitHub address protects the owner's private email. It cannot receive support requests. Choose a monitored contact before external support begins.
 
 | Channel | Identity | What the owner must verify before publication |
 |---|---|---|
 | GitHub | [MAminSFV/roskva](https://github.com/MAminSFV/roskva) | Review release permissions, repository visibility, tag protection and the [applicable approval](releasing.md#release-policy). Check the maintainer identity for RCs and the independent reviewer identity for stable releases. |
-| PyPI | [roskva](https://pypi.org/project/roskva/) | Confirm the publishing account, verified email, second factor and recovery access. Recheck the normalized name before the first upload. |
+| PyPI | [roskva](https://pypi.org/project/roskva/) | Confirm project ownership, verified email, second factor and recovery access. |
 | crates.io | `roskva` | Verify the GitHub-linked account, email and package name. Review the exact crate and approve its manual upload separately. The only executable is `roskva-agent`. |
 | Signed APT | `ros-lyrical-roskva-agent` | Record the production key fingerprint, rotation plan and independently trusted checksum. Keep the private key outside the checkout and test hosts. |
 | ROS fixtures | `roskva_wheel_components` and native test components | Internal build inputs only. No ROS registry submission is planned. |
@@ -14,14 +14,14 @@ Verify registry ownership at publication time. Manifest authorship and package-n
 
 ## Candidate versions
 
-[Cargo.toml](../Cargo.toml) is the source of truth. [Version conversion](../deployment/versions.py) accepts stable releases and numbered candidates starting at 1. The corresponding package identities for this candidate are below.
+[Cargo.toml](../Cargo.toml) is the source of truth. [Version conversion](../deployment/versions.py) accepts stable releases and numbered candidates starting at 1. These are the planned versions for this candidate. Each channel requires separate publication.
 
 | Surface | Version |
 |---|---|
-| Cargo, native agent, CLI, manifests, qualification and provenance | `0.1.0-rc.2` |
-| Git tag and GitHub prerelease | `v0.1.0-rc.2` |
-| Python wheel and installed metadata | `0.1.0rc2` |
-| Debian and signed APT suite `rc` | `0.1.0~rc.2-1` |
+| Cargo, native agent, CLI, manifests, qualification and provenance | `0.1.0-rc.3` |
+| Git tag and GitHub prerelease | `v0.1.0-rc.3` |
+| Python wheel and installed metadata | `0.1.0rc3` |
+| Debian and signed APT suite `rc` | `0.1.0~rc.3-1` |
 
 For later releases, update Cargo.toml and the matching root entry in Cargo.lock. [Refresh the notices](#reproduce-the-bundle) even if only the root package version changed. Run the local package checks before tagging. Each release needs fresh evidence from the approved revision. Keep the numeric ROS test fixture versions independent.
 

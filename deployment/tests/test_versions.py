@@ -19,6 +19,22 @@ class ReleaseVersionTests(unittest.TestCase):
         tag = subprocess.check_output(["python3", versions.__file__, "tag"], text=True).strip()
         self.assertEqual(tag, "v" + versions.version())
 
+    def test_locked_dependencies_keep_the_rc3_updates(self):
+        # Check every locked copy, including transitive dependencies used by cargo install --locked.
+        minimum = {
+            "pin-project-lite": "0.2.19",
+            "serde": "1.0.230",
+            "serde_core": "1.0.230",
+            "serde_derive": "1.0.230",
+            "serde_json": "1.0.157",
+        }
+        packages = tomllib.loads((versions.ROOT / "Cargo.lock").read_text())["package"]
+        for package in packages:
+            name = package["name"]
+            if name in minimum:
+                with self.subTest(crate=name):
+                    self.assertGreaterEqual(Version(package["version"]), Version(minimum[name]))
+
     def test_documented_package_versions_match_current_release(self):
         cargo = versions.version()
         guide = (versions.ROOT / "docs/package-ownership.md").read_text()
@@ -33,6 +49,7 @@ class ReleaseVersionTests(unittest.TestCase):
         for cargo, python, debian in (
             ("0.1.0-rc.1", "0.1.0rc1", "0.1.0~rc.1-1"),
             ("0.1.0-rc.2", "0.1.0rc2", "0.1.0~rc.2-1"),
+            ("0.1.0-rc.3", "0.1.0rc3", "0.1.0~rc.3-1"),
             ("1.20.32-rc.12", "1.20.32rc12", "1.20.32~rc.12-1"),
             ("0.1.0", "0.1.0", "0.1.0-1"),
         ):
@@ -40,7 +57,7 @@ class ReleaseVersionTests(unittest.TestCase):
                 self.assertEqual(versions.python_version(cargo), python)
                 self.assertEqual(versions.debian_version(cargo), debian)
                 self.assertIsNotNone(re.fullmatch(versions.DEBIAN, debian))
-        ordered = ["0.0.9", "0.1.0-rc.1", "0.1.0-rc.2", "0.1.0-rc.10", "0.1.0"]
+        ordered = ["0.0.9", "0.1.0-rc.1", "0.1.0-rc.2", "0.1.0-rc.3", "0.1.0-rc.10", "0.1.0"]
         converted = [Version(versions.python_version(v)) for v in ordered]
         self.assertEqual(converted, sorted(set(converted)))
 

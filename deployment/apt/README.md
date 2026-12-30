@@ -11,13 +11,13 @@ set -eo pipefail
 sudo -n bash deployment/apt/install.sh \
   --repo "${ROSKVA_APT_URL:?}" \
   --key-sha256 "${ROSKVA_APT_KEY_SHA256:?}" \
-  --version v0.1.0-rc.2
+  --version v0.1.0-rc.3
 source /opt/ros/lyrical/setup.bash
 roskva --version
 roskva doctor
 ```
 
-Omit `sudo -n` for a root runner. Pass a release version, Git tag or full Debian version. Both `0.1.0-rc.2` and `v0.1.0-rc.2` select `0.1.0~rc.2-1` from suite `rc`. Stable `0.1.0` selects `0.1.0-1` from suite `stable`. Supply the complete Debian version to select another packaging revision. Debian orders RCs before the corresponding final release. A host with a newer final version should use a fresh environment for the RC trial. A missing version fails. APT downloads the exact package using isolated indexes and a [repository-specific Signed-By key](https://manpages.debian.org/trixie/apt/sources.list.5.en.html). Only dependency resolution uses the regular system sources. The script removes temporary lists and keys on exit. The installed package remains available to subsequent steps.
+Omit `sudo -n` for a root runner. Pass a release version, Git tag or full Debian version. Both `0.1.0-rc.3` and `v0.1.0-rc.3` select `0.1.0~rc.3-1` from suite `rc`. Stable `0.1.0` selects `0.1.0-1` from suite `stable`. Supply the complete Debian version to select another packaging revision. Debian orders RCs before the corresponding final release. A host with a newer final version should use a fresh environment for the RC trial. A missing version fails. APT downloads the exact package using isolated indexes and a [repository-specific Signed-By key](https://manpages.debian.org/trixie/apt/sources.list.5.en.html). Only dependency resolution uses the regular system sources. The script removes temporary lists and keys on exit. The installed package remains available to subsequent steps.
 
 For a standalone script download, pin both checksums through a trusted channel. A checksum downloaded from the same location as the script does not establish trust. Verify the script before running it with privileges.
 
@@ -30,7 +30,7 @@ For a standalone script download, pin both checksums through a trusted channel. 
   curl -q -fsS --proto '=https' -o install.sh "${ROSKVA_APT_URL:?}/install.sh" &&
     printf '%s  install.sh\n' "${ROSKVA_INSTALLER_SHA256:?}" | sha256sum --strict --check - &&
     sudo -n bash ./install.sh --repo "$ROSKVA_APT_URL" \
-      --key-sha256 "${ROSKVA_APT_KEY_SHA256:?}" --version 0.1.0~rc.2-1
+      --key-sha256 "${ROSKVA_APT_KEY_SHA256:?}" --version 0.1.0~rc.3-1
 )
 ```
 
@@ -58,7 +58,7 @@ The builder keeps stable and RC indexes separate, even in a mixed snapshot. Each
 Use a disposable signing key for rehearsals. Keep the snapshot private. On each native Docker host with the pinned ROS base cached, use the identical snapshot and full Debian version.
 
 ```bash
-just smoke-apt "$snapshot" "$ROSKVA_APT_KEY_SHA256" 0.1.0~rc.2-1
+just smoke-apt "$snapshot" "$ROSKVA_APT_KEY_SHA256" 0.1.0~rc.3-1
 ```
 
 The smoke test serves HTTPS on loopback inside a network-isolated container. It checks both signatures, failure paths, ROS diagnostics, temporary and persistent setup, package-name installation and removal. It requires the installer in the snapshot to match the checkout. The production URL and dependency downloads on a minimal host need separate checks.

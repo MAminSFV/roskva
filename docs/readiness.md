@@ -1,6 +1,6 @@
 # Support and limits
 
-**0.1.0-rc.2 targets supervised evaluation.** Use a test domain on Ubuntu 26.04 with ROS 2 Lyrical, AMD64 or ARM64. This source tree carries no production, real-time or safety guarantee.
+**0.1.0-rc.3 targets supervised evaluation.** Use a test domain on Ubuntu 26.04 with ROS 2 Lyrical, AMD64 or ARM64. This source tree carries no production, real-time or safety guarantee.
 
 ## What to evaluate
 

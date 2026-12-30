@@ -10,7 +10,7 @@ OTLP over HTTP. It does not discover ROS nodes on its own.
 Once the candidate is published, install it from crates.io.
 
 ```sh
-cargo install --locked --version 0.1.0-rc.2 roskva
+cargo install --locked --version 0.1.0-rc.3 roskva
 roskva-agent --help
 ```
 

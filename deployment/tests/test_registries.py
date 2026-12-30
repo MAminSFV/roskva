@@ -48,7 +48,9 @@ class RegistryTests(unittest.TestCase):
             manifest = tomllib.load(archive.extractfile(f"{crate}/Cargo.toml"))
             self.assertEqual(manifest["package"]["name"], "roskva")
             self.assertEqual(manifest["bin"], [{"name": "roskva-agent", "path": "src/main.rs"}])
-            self.assertEqual(archive.extractfile(f"{crate}/Cargo.lock").read(), (ROOT / "Cargo.lock").read_bytes())
+            for name in ("Cargo.lock", *inventory.LICENSE_FILES):
+                with self.subTest(file=name):
+                    self.assertEqual(archive.extractfile(f"{crate}/{name}").read(), (ROOT / name).read_bytes())
 
     def test_no_implicit_registry_upload(self):
         package = tomllib.loads((ROOT / "Cargo.toml").read_text())["package"]
