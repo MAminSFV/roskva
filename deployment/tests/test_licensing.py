@@ -23,7 +23,8 @@ class LicensingTests(unittest.TestCase):
     def test_package_identities(self):
         cargo = tomllib.loads((ROOT / "Cargo.toml").read_text())["package"]
         python = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
-        self.assertEqual((cargo["name"], python["name"]), ("roskva-agent", "roskva"))
+        self.assertEqual(cargo["name"], "roskva")
+        self.assertEqual(python["name"], cargo["name"])
         self.assertEqual(cargo["authors"], [OWNER])
         self.assertEqual(python["authors"], [{"name": OWNER}])
         self.assertEqual(python["maintainers"], [{"name": OWNER, "email": CONTACT}])

@@ -63,6 +63,7 @@ def reviewed_fallback(key, license_id):
 
 def generate(cache, rust_notices):
     lock = (ROOT / "Cargo.lock").read_bytes()
+    root = tomllib.loads((ROOT / "Cargo.toml").read_text())["package"]
     channel = tomllib.loads((ROOT / "rust-toolchain.toml").read_text())["toolchain"]["channel"]
     report = rust_notices.read_bytes()
     if hashlib.sha256(report).hexdigest() != RUST_LIBRARY.get(channel):
@@ -74,7 +75,8 @@ def generate(cache, rust_notices):
              "including build tools and other platforms. Actual linkage varies by build.", ""]
     groups = defaultdict(list)
     for package in tomllib.loads(lock.decode())["package"]:
-        if package["name"] == "roskva-agent" and "source" not in package:
+        if ("source" not in package and package["name"] == root["name"]
+                and package["version"] == root["version"]):
             continue
         key, license_id, texts = crate_notices(package, cache)
         lines.append(f"{key} | {license_id}")
