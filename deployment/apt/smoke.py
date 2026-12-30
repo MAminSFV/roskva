@@ -3,6 +3,7 @@
 """Native APT regression checks. Run through smoke.sh in a disposable container."""
 from contextlib import contextmanager
 from functools import partial
+from hashlib import sha256
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import os
 from pathlib import Path
@@ -15,6 +16,10 @@ from threading import Thread
 
 class Handler(SimpleHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+
+    def do_GET(self):
+        self.server.downloads.append(self.path)
+        super().do_GET()
 
 
 @contextmanager
@@ -32,10 +37,11 @@ def serve(directory):
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.load_cert_chain(cert, key)
         server.socket = context.wrap_socket(server.socket, server_side=True)
+        server.downloads = []
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
-            yield f"https://localhost:{server.server_port}"
+            yield f"https://localhost:{server.server_port}", server.downloads
         finally:
             server.shutdown()
             thread.join()
@@ -51,6 +57,30 @@ def tamper_origin(inrelease):
     if not marker:
         raise ValueError("InRelease is missing its Origin field")
     return before + marker + b"BAD " + after
+
+
+def check_policy(source, package, version):
+    """Use fresh caches so APT must parse the source's package filter each time."""
+    text = source.read_text()
+    allowed = f"Include: {package}"
+    if allowed not in text.splitlines():
+        raise RuntimeError("missing package filter")
+
+    def policy(path):
+        return subprocess.check_output([
+            "apt-cache", "-o", f"Dir::Etc::sourcelist={path}", "-o", "Dir::Etc::sourceparts=-",
+            "-o", "Dir::Cache::pkgcache=", "-o", "Dir::Cache::srcpkgcache=", "policy", package,
+        ], text=True)
+
+    active = policy(source)
+    if [version, "100"] not in [row.split() for row in active.splitlines()]:
+        raise RuntimeError(f"unexpected APT preference: {active}")
+    # Keep the signed index and change just the allowed package in a test-only copy.
+    other = Path("/tmp/other.sources")
+    other.write_text(text.replace(allowed, "Include: roskva-unrelated-test-package"))
+    if version in policy(other):
+        raise RuntimeError("APT accepted a package outside Include")
+    print("PASS persistent APT priority 100 and package filter", flush=True)
 
 
 def main(key_sha, version):
@@ -70,13 +100,17 @@ def main(key_sha, version):
     missing = "999999.0.0-rc.1" if channel == "rc" else "999999.0.0"
     source = Path("/etc/apt/sources.list.d/roskva.sources")
     run("gpgv", "--keyring", repo / "roskva.gpg", suite / "Release.gpg", suite / "Release")
-    with serve(repo) as url:
+    index = suite / f"main/binary-{arch}/Packages.gz"
+    hashed = index.parent / "by-hash/SHA256" / sha256(index.read_bytes()).hexdigest()
+    if hashed.read_bytes() != index.read_bytes():
+        raise RuntimeError("incorrect by-hash index")
+    with serve(repo) as (url, downloads):
         command = ["bash", "/checks/install.sh", "--repo", url, "--key-sha256", key_sha, "--version", version]
         for label, args, corrupt, expected in [
             ("wrong key pin", command + ["--key-sha256", "0" * 64], None, "checksum did NOT match"),
             ("unavailable version", command + ["--version", missing], None, "was not found"),
             ("modified signature input", command, suite / "InRelease", "BADSIG"),
-            ("modified index", command, suite / f"main/binary-{arch}/Packages.gz", "Hash Sum mismatch"),
+            ("modified by-hash index", command, hashed, "Hash Sum mismatch"),
             ("modified deb", command, repo / f"pool/main/{package}_{version}_{arch}.deb", "Hash Sum mismatch"),
         ]:
             if corrupt:
@@ -90,8 +124,12 @@ def main(key_sha, version):
                 raise RuntimeError(f"unexpected result for {label}: {result.stdout}")
             print(f"PASS rejected {label} ({expected})", flush=True)
 
+        downloads.clear()
         run(*command)
-        if source.exists() or list(Path("/etc/apt/keyrings").glob("roskva-*.gpg")):
+        if "/" + hashed.relative_to(repo).as_posix() not in downloads:
+            raise RuntimeError("APT did not fetch the signed by-hash index")
+        if (source.exists() or Path("/etc/apt/preferences.d/roskva.pref").exists()
+                or list(Path("/etc/apt/keyrings").glob("roskva-*.gpg"))):
             raise RuntimeError("CI mode persisted repository configuration")
         run("roskva", "doctor", "--strict", "--launch")
         run("roskva", "preview", "--seconds", "1")
@@ -103,6 +141,7 @@ def main(key_sha, version):
         opts = ["-o", f"Dir::Etc::sourcelist={source}", "-o", "Dir::Etc::sourceparts=-"]
         run("apt-get", *opts, "--error-on=any", "update")
         run("apt-get", "-y", "remove", package)
+        check_policy(source, package, version)
         run("apt-get", *opts, "-y", "install", f"{package}={version}")
         if subprocess.check_output(["roskva", "--version"], text=True).strip() != release:
             raise RuntimeError("installed CLI differs from the requested release")

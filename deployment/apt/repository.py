@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from email.parser import Parser
 from email.utils import format_datetime
 import gzip
+from hashlib import sha256
 from pathlib import Path
 import re
 import shutil
@@ -60,6 +61,21 @@ def suite_name(version):
     return "rc" if "~rc." in version else "stable"
 
 
+def index_data(records, channel, versions=None):
+    if versions is None:
+        versions = records.keys()
+    return "".join(records[v] for v in sorted(versions) if suite_name(v) == channel).encode()
+
+
+def write_by_hash(directory, data):
+    # Pages publishes regular files. A new canonical index must not mutate a cached one.
+    checksum = sha256(data).hexdigest()
+    folder = directory / "by-hash/SHA256"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / checksum).write_bytes(data)
+    return checksum
+
+
 def write_indexes(root, records, channel):
     suite = root / "dists" / channel
     now = datetime.now(timezone.utc)
@@ -67,18 +83,67 @@ def write_indexes(root, records, channel):
         "Origin: Roskva", "Label: Roskva", f"Suite: {channel}", f"Codename: {channel}",
         f"Date: {format_datetime(now, usegmt=True)}",
         f"Valid-Until: {format_datetime(now + timedelta(days=30), usegmt=True)}",
-        "Architectures: " + " ".join(ARCHES), "Components: main", "SHA256:",
+        "Architectures: " + " ".join(ARCHES), "Components: main", "Acquire-By-Hash: yes", "SHA256:",
     ]
     for arch in ARCHES:
         directory = suite / "main" / f"binary-{arch}"
         directory.mkdir(parents=True)
-        data = "".join(records[arch][v] for v in sorted(records[arch]) if suite_name(v) == channel).encode()
+        data = index_data(records[arch], channel)
         for name, content in (("Packages", data), ("Packages.gz", gzip.compress(data, mtime=0))):
             path = directory / name
             path.write_bytes(content)
-            release.append(f" {digest(path)} {len(content)} {path.relative_to(suite)}")
+            checksum = write_by_hash(directory, content)
+            release.append(f" {checksum} {len(content)} {path.relative_to(suite)}")
     (suite / "Release").write_text("\n".join(release) + "\n")
     return suite
+
+
+def previous_versions(previous, root):
+    """Require every previously published package to remain available byte for byte."""
+    pool = previous / "pool/main"
+    if pool.resolve() != pool or not pool.is_dir():
+        raise ValueError("missing or unsafe previous package pool")
+    versions = {arch: set() for arch in ARCHES}
+    for old in pool.glob("*.deb"):
+        match = FILENAME.fullmatch(old.name)
+        if not match or old.is_symlink() or not old.is_file():
+            raise ValueError(f"unexpected previous package: {old.name}")
+        new = root / "pool/main" / old.name
+        if not new.is_file() or digest(old) != digest(new):
+            raise ValueError(f"missing or changed published package: {old.name}")
+        version, arch = match.groups()
+        versions[arch].add(version)
+    if not versions["amd64"] or versions["amd64"] != versions["arm64"]:
+        raise ValueError("incomplete previous package pairs")
+    return versions["amd64"]
+
+
+def retain_indexes(previous, root, records):
+    """Keep only the canonical indexes from a previously verified local snapshot."""
+    previous = previous.resolve(strict=True)
+    versions = previous_versions(previous, root)
+    channels = {suite_name(v) for v in versions}
+    if {p.name for p in (previous / "dists").iterdir()} != channels:
+        raise ValueError("previous suites do not match the package pool")
+    for channel in channels:
+        suite = previous / "dists" / channel
+        release = suite / "Release"
+        if release.resolve() != release or not release.is_file():
+            raise ValueError(f"missing or unsafe previous Release: {channel}")
+        hashes, = Parser().parsestr(release.read_text()).get_all("SHA256", [])
+        rows = {tuple(line.split()) for line in hashes.strip().splitlines()}
+        for arch in ARCHES:
+            directory = Path("main") / f"binary-{arch}"
+            expected = index_data(records[arch], channel, versions)
+            for name in ("Packages", "Packages.gz"):
+                path = suite / directory / name
+                if path.resolve() != path or not path.is_file():
+                    raise ValueError(f"missing or unsafe previous index: {path}")
+                content = path.read_bytes()
+                row = (sha256(content).hexdigest(), str(len(content)), str(directory / name))
+                if row not in rows or (gzip.decompress(content) if name.endswith(".gz") else content) != expected:
+                    raise ValueError(f"previous index mismatch: {path}")
+                write_by_hash(root / "dists" / channel / directory, content)
 
 
 def sign(root, suite, fingerprint):
@@ -98,17 +163,20 @@ def sign(root, suite, fingerprint):
         subprocess.run(["gpgv", "--keyring", keyring.resolve(), *args], check=True)
 
 
-def build(inputs, output, fingerprint):
+def build(inputs, output, fingerprint, previous=()):
     if output.exists():
         raise FileExistsError(f"use a fresh snapshot path: {output}")
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
         root = Path(temp) / "repo"
         records = package_records(inputs, root)
-        for channel in sorted({suite_name(v) for v in records["amd64"]}):
-            suite = write_indexes(root, records, channel)
+        suites = [write_indexes(root, records, c) for c in sorted({suite_name(v) for v in records["amd64"]})]
+        for snapshot in previous:
+            retain_indexes(snapshot, root, records)
+        for suite in suites:
             sign(root, suite, fingerprint)
-        shutil.copyfile(Path(__file__).with_name("install.sh"), root / "install.sh")
+        for name in ("install.sh", "index.html"):
+            shutil.copyfile(Path(__file__).with_name(name), root / name)
         for name in ("LICENSE", "NOTICE"):
             shutil.copyfile(ROOT / name, root / name)
         (root / ".nojekyll").touch()
@@ -124,6 +192,8 @@ if __name__ == "__main__":
     parser.add_argument("--packages", type=Path, required=True, action="append",
                         help="directory with reviewed .debs and SHA256SUMS, repeat to retain older versions")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--previous", type=Path, action="append", default=[],
+                        help="verified prior snapshot root, repeat for the last two distinct index generations")
     parser.add_argument("--fingerprint", required=True)
     args = parser.parse_args()
-    build(args.packages, args.output, args.fingerprint)
+    build(args.packages, args.output, args.fingerprint, args.previous)

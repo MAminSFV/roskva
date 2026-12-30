@@ -41,6 +41,9 @@ if [[ "$version" == *'~rc.'* ]]; then suite=rc; fi
 # shellcheck source=/dev/null
 source /etc/os-release
 [[ "$ID" == ubuntu && "$VERSION_ID" == 26.04 ]] || { echo "Requires Ubuntu 26.04" >&2; exit 1; }
+# Older APT versions silently ignore the source's package allowlist.
+apt_version=$(dpkg-query -W -f='${Version}' apt)
+dpkg --compare-versions "$apt_version" ge 3.1.0 || { echo "Requires APT 3.1.0 or newer" >&2; exit 1; }
 arch=$(dpkg --print-architecture)
 case "$arch" in amd64|arm64) ;; *) echo "Unsupported architecture: $arch" >&2; exit 1 ;; esac
 
@@ -56,8 +59,8 @@ curl -q --fail --silent --show-error --proto '=https,file' --max-time 60 \
 printf '%s  %s\n' "$key_sha" "$key" | sha256sum --check -
 
 write_source() {
-    printf 'Types: deb\nURIs: %s\nSuites: %s\nComponents: main\nArchitectures: %s\nSigned-By: %s\n' \
-        "$repo" "$suite" "$arch" "$1"
+    printf 'Types: deb\nURIs: %s\nSuites: %s\nComponents: main\nArchitectures: %s\nInclude: %s\nSigned-By: %s\n' \
+        "$repo" "$suite" "$arch" "$package" "$1"
 }
 
 # Isolated lists prevent a stale or unrelated source satisfying the requested version.
@@ -79,6 +82,9 @@ DEBIAN_FRONTEND=noninteractive apt-get install --no-remove --reinstall -y "./$de
 if [[ "$persist" == true ]]; then
     installed_key="/etc/apt/keyrings/roskva-$key_sha.gpg"
     install -D -m 644 "$key" "$installed_key"
+    # Limit priority before enabling updates. Other projects can share our HTTPS host.
+    printf 'Package: %s\nPin: release o=Roskva,l=Roskva\nPin-Priority: 100\n' "$package" > "$work/roskva.pref"
+    install -D -m 644 "$work/roskva.pref" /etc/apt/preferences.d/roskva.pref
     write_source "$installed_key" > "$work/permanent.sources"
     install -m 644 "$work/permanent.sources" /etc/apt/sources.list.d/roskva.sources
 fi
