@@ -226,7 +226,23 @@ class WorkflowTests(unittest.TestCase):
                             '  shift\ndone\nexit 1\n')
             curl.chmod(0o755)
             fixture = tools / "fixture"
-            fixture.write_text('#!/bin/sh\nprintf "%s\\n" "$RUSTUP_HOME" "$CARGO_HOME" "$*" > "$HOME/call"\n')
+            fixture.write_text(r'''#!/bin/sh
+set -eu
+bin="$RUSTUP_HOME/toolchains/pinned/bin"
+case "${0##*/}" in
+    rustc) echo "${bin%/bin}" ;;
+    rustup)
+        test "$1 $2" = "toolchain install"
+        mkdir -p "$bin"
+        for tool in cargo rustc cargo-clippy cargo-fmt; do
+            if [ "$tool" != "${MISSING:-}" ]; then cp "$0" "$bin/$tool"; fi
+        done ;;
+    *)
+        printf "%s\n" "$RUSTUP_HOME" "$CARGO_HOME" "$*" > "$HOME/call"
+        mkdir -p "$CARGO_HOME/bin"
+        for tool in rustup rustc; do cp "$0" "$CARGO_HOME/bin/$tool"; done ;;
+esac
+''')
             # Substitute only the digest, so the real checksum gate runs offline.
             script = (ROOT / "deployment/ci-rust-arm64.sh").read_text()
             script, count = re.subn(r"\b[0-9a-f]{64}\b", hashlib.sha256(fixture.read_bytes()).hexdigest(), script)
@@ -240,11 +256,13 @@ class WorkflowTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 homes = dict(line.split("=", 1) for line in output.read_text().splitlines())
                 rustup, cargo, args = call.read_text().splitlines()
-                self.assertEqual((rustup, cargo), (homes["RUSTUP_HOME"], homes["CARGO_HOME"]))
+                self.assertEqual(rustup, homes["RUSTUP_HOME"])
+                self.assertNotEqual(cargo, homes["CARGO_HOME"])
+                self.assertEqual(homes["RUSTUP_AUTO_INSTALL"], "0")
                 self.assertIn("-y", args.split())
                 self.assertIn("--no-modify-path", args.split())
                 self.assertIn("--default-toolchain none", args)
-                self.assertEqual(path.read_text().strip(), f"{cargo}/bin")
+                self.assertEqual(path.read_text().strip(), f"{rustup}/toolchains/pinned/bin")
                 for key in ("RUSTUP_HOME", "CARGO_HOME"):
                     self.assertNotEqual(homes[key], env.get(key))
                     home = Path(homes[key]).resolve()
@@ -253,6 +271,11 @@ class WorkflowTests(unittest.TestCase):
                     (home / "stale").touch(exist_ok=False)
                 env.update(homes)
                 call.unlink()
+            path.write_text("")
+            result = subprocess.run(["bash", "-c", script], env=dict(env, MISSING="cargo-clippy"), capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(path.read_text(), "")
+            call.unlink()
             fixture.write_text(fixture.read_text() + "# changed\n")
             result = subprocess.run(["bash", "-c", script], env=env, capture_output=True)
             self.assertNotEqual(result.returncode, 0)
