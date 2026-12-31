@@ -8,18 +8,20 @@ import os
 from pathlib import Path
 from zipfile import ZipFile
 
-from inventory import RUNTIME_PATHS
+from inventory import RUNTIME_PATHS, profile_library
 from qualification import MACHINES, product, require
 from release import IMAGES
 from runtime import AGENT, ROOT, architecture, digest, validate_binary
 from versions import version
+
+LIBRARY = profile_library("linux")
 
 
 def stage(inputs, arch, revision, binary):
     folder = inputs / f"verified-{arch}"
     prefix = f"roskva-{version()}-linux-{arch}"
     record = folder / f"{prefix}-provenance.json"
-    target, _, _ = product(inputs, arch, revision)
+    target, members, _ = product(inputs, arch, revision)
     names = {*target["packages"], record.name, f"{prefix}-runtime.spdx.json"}
     require({p.name for p in folder.iterdir()} == names | {"SHA256SUMS"}
             and all(p.is_file() and not p.is_symlink() for p in folder.iterdir()), "unexpected release file set")
@@ -30,14 +32,28 @@ def stage(inputs, arch, revision, binary):
                     cargo_lock_sha256=digest(ROOT / "Cargo.lock"), agent_sha256=target["agent_sha256"])
     require(evidence.get("independent_rebuild") is True and all(evidence.get(k) == v for k, v in expected.items()),
             "release provenance mismatch")
+    # The Rust executable and its ABI companion are one release input. Check
+    # both before writing either or loading the library in validate_binary.
+    artifacts = {binary: (AGENT, target["agent_sha256"]),
+                 binary.with_name(LIBRARY): (LIBRARY, members[LIBRARY])}
     with ZipFile(folder / f"roskva-runtime-{version()}-linux-{arch}.zip") as runtime:
-        payload = runtime.read(AGENT)
-    require(hashlib.sha256(payload).hexdigest() == target["agent_sha256"], "runtime agent SHA-256 mismatch")
+        payloads = {path: runtime.read(name) for path, (name, _) in artifacts.items()}
+    for path, (name, checksum) in artifacts.items():
+        require(hashlib.sha256(payloads[path]).hexdigest() == checksum, f"runtime {name} SHA-256 mismatch")
+        require(not path.exists() and not path.is_symlink(), f"release input already exists: {name}")
     binary.parent.mkdir(parents=True, exist_ok=True)
-    with binary.open("xb") as out:
-        out.write(payload)
-    binary.chmod(0o755)
-    validate_binary(binary, "linux", arch)
+    created = []
+    try:
+        for path, payload in payloads.items():
+            with path.open("xb") as out:
+                created.append(path)
+                out.write(payload)
+        binary.chmod(0o755)
+        validate_binary(binary, "linux", arch)
+    except BaseException:
+        for path in created:
+            path.unlink(missing_ok=True)
+        raise
     return target
 
 
@@ -74,5 +90,6 @@ if __name__ == "__main__":
         # The kit keeps dashboard files at their original checkout paths.
         expected = {source: hashes[name] for name, source in RUNTIME_PATHS.items()}
         expected[AGENT] = os.environ["RELEASE_AGENT_SHA256"]
+        expected[LIBRARY] = hashes[LIBRARY]
         check_kit(args.archive, cpu, expected)
         print("Qualification kit matches release agent", os.environ["RELEASE_AGENT_SHA256"])

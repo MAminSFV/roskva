@@ -17,7 +17,7 @@ from .diagnostics import doctor
 from .environment import DASHBOARD, LAUNCH, NAV, ROOT, local_env, producer_env
 
 
-def supervise(arguments, pilot=None, launch_command=None, fallback=None, local=False):
+def supervise(arguments, pilot=None, launch_command=None, fallback=None, local=False, profile=None):
     env = os.environ.copy()
     env.setdefault("ROSKVA_TOKEN", secrets.token_hex(32))
     env.setdefault("ROSKVA_SCOPE", "local")
@@ -33,11 +33,11 @@ def supervise(arguments, pilot=None, launch_command=None, fallback=None, local=F
             if len(os.fsencode(env["ROSKVA_SCOPE"])) > 256:
                 raise RuntimeError("ROSKVA_SCOPE must fit in 256 UTF-8 bytes for managed observation")
             agent = supervision.TelemetryChild(
-                stack, "agent", lambda resources: supervision.start_agent(resources, env, ros, local))
+                stack, "agent", lambda resources: supervision.start_agent(
+                    resources, env, ros, local, profiled=profile is not None))
             print(f"Observation scope {env['ROSKVA_SCOPE']}", flush=True)
             observer = supervision.TelemetryChild(
-                stack, "observer", lambda resources: supervision.start(
-                    resources, [sys.executable, "-m", "observer", *arguments], ros, cwd=ROOT))
+                stack, "observer", lambda resources: supervision.start_observer(resources, arguments, ros, profile))
         except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
             if fallback is None:
                 raise

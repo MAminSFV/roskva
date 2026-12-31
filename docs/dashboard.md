@@ -4,6 +4,31 @@ Use the [local dashboard](../GETTING_STARTED.md#local-grafana) on a private test
 
 The [collector](../deployment/collector.yaml) routes metrics to Mimir, logs to Loki and traces to Tempo. Use the [dashboard](../deployment/grafana/dashboards/ros2.json) to compare graph counts, receipt rates and topic coverage. A short run may have totals before a rate panel has enough samples.
 
+## Investigate a missing planner
+
+Use an isolated ROS domain and replace the example names with ones from `./roskva preview --list`. The [sample profile](proposals/navigation.yaml) enables selected warning logs. Review the logger and topic rules first. From a built checkout, run these commands.
+
+```bash
+./roskva config validate docs/proposals/navigation.yaml
+./roskva preview --config docs/proposals/navigation.yaml --seconds 5
+./roskva dashboard up
+export ROSKVA_SCOPE=robot1-navigation
+./roskva observe --local --config docs/proposals/navigation.yaml
+```
+
+1. Open the observer's printed [scope link](http://127.0.0.1:3000/d/ros2-observation?var-scope=robot1-navigation). Check **Observer data** and **Last poll age** before judging a fault. A failed discovery attempt can be recent. **Graph unavailable** means you have no current evidence about the selected names.
+2. Set **Namespace** to `/robot1`. A stable **Domain · visible nodes** total can hide the loss of one name when another participant joins. **Deferred nodes** counts excess matches across the scope. A positive value means the observer could not admit every matched name.
+3. In **Selected nodes**, find the planner, read its instance count and last sighting, then click the name. Follow **Node presence** from Visible through Pending and Missing to Visible again. Each lane represents a name within a run. A duplicate name may still be visible after one participant leaves. A returning name proves rediscovery only.
+4. Drag over the transition to zoom. The cards and table now refer to the end of the zoomed range. Select both `/robot1/nav/plan` and `/robot1/scan` under **Topic**. Compare matched and visible publishers, coverage, receipt age, rate and the 95th percentile of receipt gaps. If scan receipts continue and plan publishers fall to zero, investigate plan delivery. A quiet plan topic between requests can be normal. No new gaps are observed during silence.
+5. Compare the same window in **ROS logs**. Copy an exact logger from a line, type it into **Logger** and press Enter. Select **WARN**, **ERROR** and **FATAL** to include warnings and higher levels. Expand a line for its metadata. Correlation in time does not establish ownership or cause.
+6. Return **Node** and **Topic** to **All** and restore the last 15 minutes. Stop the observer. At the default polling interval, the state becomes stale after nine seconds, visible at the next refresh. Older evidence eventually drops out of the backend lookback. Widen the time window to inspect its history.
+
+The name lists load when you open the dashboard or change the parent selection. To see newly discovered options, reload the page or enter a full name directly. A stored filter can legitimately have no matches.
+
+**Logs disabled** describes the profile at the range end. **No matching logs received** describes the stored lines in the entire range. An earlier warning can remain visible after collection stops. **Observer data stale** means the current forwarding policy is unknown. Log decisions show estimated increases at the observer. The unclassified count is part of filtered. Counter increases require a baseline and may differ from delivered log lines. Lowering a display filter cannot recover discarded messages.
+
+For an unprofiled run, use the domain, topic and log panels directly. No recent profile or node samples is expected. The [control contract](observation-profiles.md#m4-grafana-workflow) explains which panels change with each selection.
+
 ## Timer measurements
 
 | Metric | Meaning |

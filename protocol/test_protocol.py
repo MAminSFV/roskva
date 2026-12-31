@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -31,6 +32,18 @@ VALID = (HERE / "v1.ndjson").read_bytes()
 INVALID = (HERE / "v1-invalid.ndjson").read_bytes().splitlines(keepends=True)
 AGENT = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) / "debug" / (
     "roskva-agent.exe" if os.name == "nt" else "roskva-agent")
+
+
+def profile_poll(stamp, **fields):
+    """Separate from v1.ndjson, which must still replay on a pre-profile reference binary."""
+    poll = dict(type="profile_poll", observed_unix_ns=stamp, interval_ns=1_250_000_000,
+                graph_available=True, deferred_nodes=0, logs_enabled=True, log_min_severity=30,
+                nodes=[dict(name="/lab/driver", state="visible", instances=2, last_seen_unix_ns=stamp),
+                       dict(name="/lab/laser", state="waiting", instances=0),
+                       dict(name="/lab/map", state="pending", instances=0, last_seen_unix_ns=stamp - 1_250_000_000),
+                       dict(name="/lab/planner", state="missing", instances=0, last_seen_unix_ns=stamp - 2_500_000_000)])
+    poll.update(fields)
+    return poll
 
 
 class ProtocolTests(unittest.TestCase):
@@ -75,6 +88,36 @@ class ProtocolTests(unittest.TestCase):
                 lambda: value(self.records("metrics"), "ros2.collection.events",
                               reason="invalid_input") == expected, timeout=5))
 
+    def status(self):
+        result = subprocess.run([AGENT, "status"], env=self.env, check=True, timeout=6, capture_output=True)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["profile_protocol"], 1)
+        return report["observation"]
+
+    def profile_metrics(self, expected):
+        # Inspect a single OTLP snapshot. Taking maxima across batches would
+        # hide stale-to-visible transitions and removed instance counts.
+        def batch():
+            for path, body in reversed(self.receiver.signals):
+                if path == "/v1/metrics":
+                    points = {}
+                    for row in decode(path, body)["metrics"]:
+                        name, labels = row["name"], row["labels"]
+                        if name.startswith("ros2.node."):
+                            self.assertEqual(set(labels), {"ros2.node"})
+                        elif name.startswith("ros2.observer."):
+                            self.assertEqual(labels, {})
+                        elif name == "ros2.topic.last_receipt":
+                            self.assertEqual(labels, {"ros2.topic": "/lab/scan"})
+                        points[name, labels.get("ros2.node")] = row["value"]
+                    if points.get(("ros2.node.presence", "/lab/planner")) == expected:
+                        return points
+                    break
+        with self.receiver.changed:
+            points = self.receiver.changed.wait_for(batch, timeout=5)
+        self.assertIsNotNone(points, f"no planner state {expected}")
+        return points
+
     def test_canonical_replay(self):
         self.replay(VALID)
         self.assertEqual(self.records("logs"), ["wheel Δ"])
@@ -110,6 +153,124 @@ class ProtocolTests(unittest.TestCase):
         for span in spans:
             self.assertIn("ros2.timer.start_delay_ns", span["attrs"])
             self.assertNotIn("ros2.timer.deadline_missed", span["attrs"])
+
+    def test_profile_poll_replay_and_receipt_time(self):
+        stamp = time.time_ns()
+        topic = dict(type="topic", topic="/lab/scan", coverage="full")
+        events = [profile_poll(stamp, interval_ns=20_000_000_000, deferred_nodes=1),
+                  dict(topic, count=1, receipt_unix_ns=stamp),
+                  dict(topic, count=0, visible=1, matched=1, receipt_unix_ns=None)]
+        self.replay(b"".join(Sender._line(e) for e in events))
+        points = self.profile_metrics(4)
+        for key, expected in [("fresh", 1), ("graph_available", 1), ("poll_interval", 20),
+                              ("logs_enabled", 1), ("log_min_severity", 30), ("deferred_nodes", 1)]:
+            self.assertEqual(points["ros2.observer." + key, None], expected)
+        for key in ("ros2.observer.last_poll", "ros2.topic.last_receipt"):
+            self.assertAlmostEqual(points[key, None], stamp / 1e9, delta=1e-6)
+        for name, state, count in [("driver", 2, 2), ("laser", 1, 0), ("map", 3, 0), ("planner", 4, 0)]:
+            self.assertEqual(points["ros2.node.presence", "/lab/" + name], state)
+            self.assertEqual(points["ros2.node.instances", "/lab/" + name], count)
+        self.assertNotIn(("ros2.node.last_seen", "/lab/laser"), points)
+        self.assertAlmostEqual(points["ros2.node.last_seen", "/lab/planner"], stamp / 1e9 - 2.5, delta=1e-6)
+
+    def test_largest_node_selection_fits_one_frame(self):
+        stamp = time.time_ns()
+        nodes = [dict(name=f"/n{i:03}" + "x" * 251, state="visible", instances=1,
+                      last_seen_unix_ns=stamp) for i in range(64)]
+        frame = Sender._line(profile_poll(stamp, nodes=nodes, interval_ns=20_000_000_000))
+        self.assertLessEqual(len(frame), 32769)
+        self.replay(frame)
+        self.assertEqual({r["labels"]["ros2.node"] for r in self.records("metrics")
+                          if r["name"] == "ros2.node.presence"}, {node["name"] for node in nodes})
+        for invalid in [nodes + [dict(nodes[0], name="/other")], [dict(nodes[0], name=nodes[0]["name"] + "x")]]:
+            self.replay(Sender._line(profile_poll(stamp, nodes=invalid)), valid=False)
+
+    def test_old_and_future_dated_polls_arrive_stale(self):
+        for offset in (-60_000_000_000, 60_000_000_000):
+            stamp = time.time_ns() + offset
+            self.replay(Sender._line(profile_poll(stamp, interval_ns=100_000_000)))
+            points = self.profile_metrics(5)
+            self.assertEqual(points["ros2.observer.fresh", None], 0)
+            self.assertAlmostEqual(points["ros2.observer.last_poll", None], stamp / 1e9, delta=1e-6)
+            self.assertNotIn(("ros2.node.instances", "/lab/planner"), points)
+
+    def test_invalid_poll_times_and_inconsistent_rows_fail_replay(self):
+        stamp = time.time_ns()
+        poll = profile_poll(stamp)
+        visible, waiting, pending, missing = poll["nodes"]
+        for row in [dict(visible, last_seen_unix_ns=stamp - 1), dict(visible, instances=0),
+                    dict(waiting, last_seen_unix_ns=stamp), dict(pending, last_seen_unix_ns=stamp + 1),
+                    dict(missing, last_seen_unix_ns=None), dict(missing, name="relative")]:
+            with self.subTest(node=row):
+                self.replay(Sender._line(dict(poll, nodes=[row])), valid=False)
+        for fields in [dict(observed_unix_ns=0), dict(observed_unix_ns=2**63),
+                       dict(interval_ns=20_000_000_001), dict(deferred_nodes=4097),
+                       dict(graph_available=False, deferred_nodes=1)]:
+            with self.subTest(fields=fields):
+                self.replay(Sender._line(dict(poll, nodes=[], **fields)), valid=False)
+
+    def test_deferred_names_and_visible_instances_share_the_graph_limit(self):
+        # Two visible entries, one waiting literal and two absent names.
+        poll = profile_poll(time.time_ns(), deferred_nodes=4094)
+        self.replay(Sender._line(poll))
+        self.replay(Sender._line(dict(poll, deferred_nodes=4095)), valid=False)
+
+    def test_status_and_otlp_distinguish_missing_stale_unknown_and_recovery(self):
+        self.live()
+        self.assertIsNone(self.status())
+        with socket.create_connection(self.address, timeout=3) as peer:
+            peer.sendall(self.env["ROSKVA_TOKEN"].encode() + b"\n")
+            self.assertEqual(peer.makefile("rb").readline(), b"OK\n")
+            poll = profile_poll(time.time_ns())
+            peer.sendall(Sender._line(poll))
+            report = self.status()
+            self.assertTrue(report["fresh"])
+            self.assertEqual(report["observed_unix_ns"], poll["observed_unix_ns"])
+            self.assertEqual({r["name"]: r["state"] for r in report["nodes"]},
+                             {r["name"]: r["state"] for r in poll["nodes"]})
+            points = self.profile_metrics(4)
+            self.assertEqual(points["ros2.observer.fresh", None], 1)
+            self.assertEqual(points["ros2.observer.poll_interval", None], 1.25)
+            # Traffic on the same connection must never refresh a profile poll.
+            deadline = time.monotonic() + 8
+            while report["fresh"]:
+                self.assertLess(time.monotonic(), deadline, "profile did not become stale")
+                self.assertLess(report["age_ns"], 3 * poll["interval_ns"])
+                peer.sendall(Sender._line(dict(type="graph", nodes=8, publishers=0, subscriptions=0)))
+                report = self.status()
+            self.assertGreaterEqual(report["age_ns"], 3 * poll["interval_ns"])
+            self.assertFalse(report["graph_available"])
+            self.assertEqual(len(report["nodes"]), len(poll["nodes"]))
+            for row in report["nodes"]:
+                self.assertEqual(row["state"], "stale")
+                self.assertIsNone(row["instances"])
+            stale = self.profile_metrics(5)
+            self.assertEqual(stale["ros2.graph.nodes", None], 8)
+            self.assertEqual(stale["ros2.observer.fresh", None], 0)
+            self.assertEqual(stale["ros2.observer.graph_available", None], 0)
+            self.assertEqual(stale["ros2.observer.last_poll", None], points["ros2.observer.last_poll", None])
+            self.assertFalse(any(key == "ros2.node.instances" for key, _ in stale))
+
+            prior = poll["nodes"][-1]["last_seen_unix_ns"]
+            unknown = dict(name="/lab/planner", state="unknown", last_seen_unix_ns=prior)
+            peer.sendall(Sender._line(profile_poll(time.time_ns(), graph_available=False, nodes=[unknown])))
+            failed = self.profile_metrics(0)
+            self.assertEqual(failed["ros2.observer.fresh", None], 1)
+            self.assertEqual(failed["ros2.observer.graph_available", None], 0)
+            self.assertNotIn(("ros2.node.instances", "/lab/planner"), failed)
+            self.assertNotIn(("ros2.node.presence", "/lab/driver"), failed)
+            self.assertAlmostEqual(failed["ros2.node.last_seen", "/lab/planner"], prior / 1e9, delta=1e-6)
+
+            stamp = time.time_ns()
+            node = dict(name="/lab/planner", state="visible", instances=1, last_seen_unix_ns=stamp)
+            peer.sendall(Sender._line(profile_poll(stamp, nodes=[node], logs_enabled=False, log_min_severity=0)))
+            recovered = self.profile_metrics(2)
+            self.assertEqual(recovered["ros2.node.instances", "/lab/planner"], 1)
+            self.assertEqual(recovered["ros2.observer.graph_available", None], 1)
+            self.assertEqual(recovered["ros2.observer.logs_enabled", None], 0)
+            self.assertEqual(recovered["ros2.observer.log_min_severity", None], 0)
+            self.assertAlmostEqual(recovered["ros2.node.last_seen", "/lab/planner"], stamp / 1e9, delta=1e-6)
+            self.assertEqual(self.status()["nodes"], [node])
 
     def test_replay_rejects_each_invalid_frame(self):
         for frame in [*INVALID, b"{bad json}\n", b"\n", VALID.rstrip(b"\n")]:

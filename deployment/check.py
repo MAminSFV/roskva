@@ -30,6 +30,18 @@ def read_json(grafana, path, params=None):
         return json.load(response)
 
 
+def dashboard_contract(dashboard):
+    """Compare the loaded queries with this install, ignoring Grafana-owned revision numbers."""
+    controls = [v["name"] for v in dashboard["templating"]["list"]]
+    targets = {
+        (panel["id"], target["refId"]): (
+            panel["type"], panel["datasource"]["uid"], target.get("expr", target.get("query")),
+        )
+        for panel in dashboard["panels"] for target in panel["targets"]
+    }
+    return dashboard["uid"], controls, targets
+
+
 def write_evidence(output, agent, scope, observations):
     if output:
         result = {"utc": datetime.now(timezone.utc).isoformat(), "scope": scope,
@@ -78,11 +90,13 @@ def main():
     if not args.agent.is_file() or args.timeout < 1:
         parser.error("build the Rust agent or supply --agent and a positive timeout")
     grafana = args.grafana.rstrip("/")
+    definition = Path(__file__).resolve().parent / "grafana/dashboards/ros2.json"
+    expected = dashboard_contract(json.loads(definition.read_bytes()))
     deadline = time.monotonic() + args.timeout
     while True:
         try:
             dashboard = read_json(grafana, "/api/dashboards/uid/ros2-observation")
-            if dashboard["dashboard"]["uid"] == "ros2-observation":
+            if dashboard_contract(dashboard["dashboard"]) == expected:
                 break
         except (OSError, HTTPException, KeyError, ValueError):
             pass

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 M. Amin Safavi
 // SPDX-License-Identifier: Apache-2.0
 mod metrics;
+mod observation;
 #[cfg(test)]
 mod tests;
 
@@ -51,6 +52,7 @@ pub struct Telemetry {
     logs: Vec<LogRecord>,
     spans: Vec<Span>,
     metrics: Metrics,
+    observation: Option<observation::Observation>,
     pub activity: Option<crate::status::Activity>,
     pairs: Correlator,
     sample_rate: f64,
@@ -62,6 +64,7 @@ impl Telemetry {
             logs: Vec::new(),
             spans: Vec::new(),
             metrics: Metrics::new(),
+            observation: None,
             activity: None,
             pairs: Correlator::new(Duration::from_secs(30), 4096),
             sample_rate,
@@ -76,12 +79,24 @@ impl Telemetry {
         Batch {
             logs: std::mem::take(&mut self.logs),
             spans: std::mem::take(&mut self.spans),
-            metrics: include_metrics.then(|| self.metrics.snapshot()),
+            metrics: include_metrics.then(|| {
+                let mut metrics = self.metrics.snapshot();
+                if let Some(observation) = &self.observation {
+                    observation.append_metrics(&mut metrics);
+                }
+                metrics
+            }),
         }
     }
 
     pub fn health(&mut self, reason: &str, amount: u64) {
         self.metrics.health(reason, amount);
+    }
+
+    pub fn observation_status(&self) -> serde_json::Value {
+        self.observation
+            .as_ref()
+            .map_or(serde_json::Value::Null, observation::Observation::status)
     }
 
     pub fn local_health(&self) -> serde_json::Value {
@@ -147,6 +162,23 @@ impl Telemetry {
 
     pub fn ingest(&mut self, event: Event) {
         match event {
+            Event::ProfilePoll(poll) => {
+                // Give Grafana a baseline before the first isolated decision.
+                // Legacy runs and profiles without a log reader pay no cost.
+                if poll.logs_enabled
+                    && !self
+                        .observation
+                        .as_ref()
+                        .is_some_and(observation::Observation::logs_enabled)
+                {
+                    self.metrics.reserve_health([
+                        "profile_log_accepted",
+                        "profile_log_filtered",
+                        "profile_log_unclassified",
+                    ]);
+                }
+                self.observation = Some(observation::Observation::receive(poll));
+            }
             Event::Graph {
                 nodes,
                 publishers,
@@ -164,11 +196,15 @@ impl Telemetry {
                 topic,
                 count,
                 gap_ns,
+                receipt_unix_ns,
                 visible,
                 matched,
                 coverage,
             } => {
                 let labels = vec![("ros2.topic", topic)];
+                if receipt_unix_ns.is_some() || (count == 0 && self.observation.is_some()) {
+                    self.metrics.topic_receipt(labels.clone(), receipt_unix_ns);
+                }
                 self.metrics
                     .count("ros2.topic.observed.messages", labels.clone(), count.into());
                 if let Some(gap) = gap_ns {
@@ -208,14 +244,8 @@ impl Telemetry {
                     self.health("log_buffer_full", 1);
                     return;
                 }
-                let (number, name) = match severity {
-                    10 => (5, "DEBUG"),
-                    20 => (9, "INFO"),
-                    30 => (13, "WARN"),
-                    40 => (17, "ERROR"),
-                    50 => (21, "FATAL"),
-                    _ => (0, "UNKNOWN"),
-                };
+                let (number, name) = roskva_profile::profile::Severity::from_ros(severity)
+                    .map_or((0, "UNKNOWN"), |level| level.otel());
                 let mut attrs = vec![
                     attr("ros2.logger", logger),
                     attr("ros2.clock", &clock),

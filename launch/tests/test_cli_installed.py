@@ -52,6 +52,7 @@ class InstalledCLI(unittest.TestCase):
         root = Path(scratch.name).resolve()
         agent = root / "fixture"
         agent.write_text(AGENT)
+        (root / runtime.profile_library()).write_bytes(b"fixture profile")
         archive = root / "runtime.zip"
         with tempfile.TemporaryDirectory() as folder:
             staged = Path(folder) / "payload"

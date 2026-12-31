@@ -17,7 +17,7 @@ jobs:
           - {arch: amd64, runner: ubuntu-24.04}
           - {arch: arm64, runner: ubuntu-24.04-arm}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -31,6 +31,16 @@ jobs:
       - name: Verify the package set before transfer
         working-directory: dist/release/${{ matrix.arch }}
         run: sha256sum --check SHA256SUMS
+      - run: just rehearsal-image
+      - name: Exercise the verified native ZIP and Debian package
+        run: just rehearse dist/release/${{ matrix.arch }} results/rehearsal "$GITHUB_SHA"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ always() && hashFiles('results/rehearsal/run.json') != '' }}
+        with:
+          name: rehearsal-${{ matrix.arch }}
+          path: results/rehearsal/**/*.json
+          if-no-files-found: error
+          retention-days: 3
       - name: Record interim scope
         if: ${{ !inputs.publish }}
         run: echo 'Observer-only pilot candidate. No callback or timing qualification is claimed.' >> "$GITHUB_STEP_SUMMARY"
@@ -47,3 +57,27 @@ jobs:
           if-no-files-found: error
           retention-days: 3
           compression-level: 6
+
+  rehearsal:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: bash deployment/ci-tool.sh just
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: rehearsal-*
+          path: results
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: verified-*
+          path: inputs
+      - name: Match transferred operators and test fixtures to both native runs
+        run: |
+          for cpu in amd64 arm64; do
+            python3 -B qualification/run.py rehearsal "inputs/verified-$cpu" "results/rehearsal-$cpu" --revision "$GITHUB_SHA" --verify-transfer "$cpu"
+          done
+      - run: just score-rehearsal "$GITHUB_SHA" results/rehearsal-amd64 results/rehearsal-arm64

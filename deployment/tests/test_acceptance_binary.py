@@ -61,6 +61,7 @@ class AcceptanceBinaryTests(unittest.TestCase):
             release = folder / f"roskva-runtime-{version()}-linux-amd64.zip"
             with ZipFile(release, "w") as archive:
                 archive.writestr(AGENT, b"release")
+                archive.writestr(acceptance.LIBRARY, b"native")
             record = folder / f"roskva-{version()}-linux-amd64-provenance.json"
             hashed = sha256(b"release").hexdigest()
             target = {"agent_sha256": hashed, "packages": {release.name: digest(release)}}
@@ -74,8 +75,10 @@ class AcceptanceBinaryTests(unittest.TestCase):
                 record.write_text(json.dumps({**provenance, **edits}))
                 sums.write_text("".join(f"{digest(f)}  {f.name}\n" for f in sorted(folder.iterdir()) if f != sums))
 
-            with patch.object(acceptance, "product", return_value=(target, {}, {})), \
-                    patch.object(acceptance, "validate_binary"):
+            members = {acceptance.LIBRARY: sha256(b"native").hexdigest()}
+            library = root / acceptance.LIBRARY
+            with patch.object(acceptance, "product", return_value=(target, members, {})), \
+                    patch.object(acceptance, "validate_binary") as validate:
                 for edit in ({"arch": "arm64"}, {"revision": "b"*40}, {"agent_sha256": "c"*64},
                              {"independent_rebuild": False}, {"inputs": {}}, {"cargo_lock_sha256": "f"*64}):
                     seal(**edit)
@@ -87,8 +90,19 @@ class AcceptanceBinaryTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     acceptance.stage(root, "amd64", revision, agent)
                 seal()
+                with patch.dict(members, {acceptance.LIBRARY: hashed}):
+                    with self.assertRaisesRegex(ValueError, "libroskva_profile"):
+                        acceptance.stage(root, "amd64", revision, agent)
+                self.assertFalse(agent.exists() or library.exists())
+                validate.assert_not_called()
+                validate.side_effect = ValueError("incompatible ABI")
+                with self.assertRaisesRegex(ValueError, "incompatible ABI"):
+                    acceptance.stage(root, "amd64", revision, agent)
+                self.assertFalse(agent.exists() or library.exists())
+                validate.side_effect = None
                 acceptance.stage(root, "amd64", revision, agent)
                 self.assertEqual(agent.read_bytes(), b"release")
+                self.assertEqual(library.read_bytes(), b"native")
 
     def test_kit_rejects_a_rebuilt_agent_even_with_an_updated_manifest(self):
         with tempfile.TemporaryDirectory() as temp:

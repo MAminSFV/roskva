@@ -17,7 +17,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "deployment"))
-from inventory import SIGNAL_TESTS, copy_sources, qualification_sources, sources, verify_archive
+from inventory import SIGNAL_TESTS, copy_sources, profile_library, qualification_sources, sources, verify_archive
 
 TARGETS = {
     "x86_64-apple-darwin": ("darwin", "x86_64"),
@@ -46,7 +46,8 @@ def build(output, target, native_target=None, with_client_service_provider=False
     name = "roskva-agent.exe" if os_name == "windows" else "roskva-agent"
     target_dir = Path(os.environ.get("CARGO_TARGET_DIR", root / "target"))
     binary = target_dir / (target or "") / "release" / name
-    files = [(binary, name), *source_members()]
+    library = profile_library(os_name)
+    files = [(binary, name), (binary.with_name(library), library), *source_members()]
     destination = output / f"roskva-{os_name}-{arch}.zip"
     metadata = {"distribution": "qualification-kit", "system": os_name, "arch": arch, "rust_target": release_target,
                 "ros_distro": "lyrical", "qualification": "candidate"}

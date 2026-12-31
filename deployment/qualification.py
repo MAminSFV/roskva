@@ -46,7 +46,7 @@ def product(products, arch, revision):
         hashes = manifest["sha256"]
         # Independently reconstruct the set measured by target_campaign.verified_members.
         members = {k: v for k, v in hashes.items()
-                   if k in {AGENT, "roskva", "native/launch_profile.py"} or
+                   if k in {AGENT, "roskva", "libroskva_profile.so", "native/launch_profile.py"} or
                    k.startswith(("observer/", "shared_io/", "launch/", "adapters/", "roskva_cli/"))}
         machine = MACHINES[arch]
         profile = f"launch/profiles/linux-{machine}-rclpy-10.0.11-fastrtps.json"

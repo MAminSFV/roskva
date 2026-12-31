@@ -35,7 +35,8 @@ are strings unless specified. A nullable field can be omitted or set to
 | type | Required in addition to type | Nullable |
 | --- | --- | --- |
 | graph | `nodes`, `publishers`, `subscriptions` (all u32) | — |
-| topic | `topic`, `count` (u32), `coverage` | `gap_ns` (u64), `visible` and `matched` (u32) |
+| topic | `topic`, `count` (u32), `coverage` | `gap_ns` and `receipt_unix_ns` (u64), `visible` and `matched` (u32) |
+| profile_poll | `observed_unix_ns` and `interval_ns` (u64), `graph_available` and `logs_enabled` (boolean), `deferred_nodes` and `log_min_severity` (unsigned integers), `nodes` (array) | — |
 | log | `body`, `logger`, `severity` (u32), `stamp_ns` (i64), `clock` | `observed_unix_ns` (u64) |
 | service | `service`, `gid`, `sequence` (i64), `phase` (`request` or `response`), `stamp_ns` (i64), `clock`, `epoch` (u64) | — |
 | callback | `boundary` (`invoke` or `dispatch`), `kind` (`subscription`, `timer` or `service`), `runtime`, `entity`, `process`, `invocation`, `duration_ns` (u64), `outcome` | `start_unix_ns` (u64), `delivery`, `entity_instance`, `timer` (object below) |
@@ -46,7 +47,9 @@ For logs, optional `file` and `function` default to empty strings and `line`
 when the clock cannot place the log on the Unix timeline. The observer sends
 receipt time separately. Service correlation requires positive Unix stamps,
 matching service, client GID, sequence and clock epoch. Topic snapshots carry
-a zero count and observations carry a message increment.
+a zero count and observations carry a message increment. Only a positive
+increment may carry `receipt_unix_ns`, the observer's Unix receipt time.
+Discovery updates cannot advance this time. Gaps use the steady clock.
 
 The Python hook reports `rclpy` / `invoke` at callable execution. The native
 recorder reports `rclcpp` / `dispatch` around executor dispatch. Treat process,
@@ -63,6 +66,52 @@ A legacy timer without a schedule contributes duration and
 without a deadline check. Bad timing values or timing on a non-timer produce
 `invalid_timer_timing` after decoding.
 
+## Profile polls and freshness
+
+Before launching a profiled observer the supervisor requires integer
+`profile_protocol: 1` in authenticated agent status. The original producer
+handshake, callback frames and unprofiled graph totals remain unchanged.
+Send one complete `profile_poll` per observation attempt. Each poll replaces
+the preceding selection in this scope. An unavailable graph still produces a
+poll, so the agent can distinguish a discovery failure from a silent observer.
+
+```json
+{"type":"profile_poll","observed_unix_ns":1700000000000000000,"interval_ns":3000000000,"graph_available":true,"deferred_nodes":0,"logs_enabled":true,"log_min_severity":30,"nodes":[{"name":"/lab/driver","state":"visible","instances":2,"last_seen_unix_ns":1700000000000000000},{"name":"/lab/planner","state":"missing","instances":0,"last_seen_unix_ns":1699999994000000000}]}
+```
+
+- Unix times in profile polls and topic receipts must be positive and fit
+  i64 nanoseconds. The poll interval ranges from 100,000,000 to 20,000,000,000 ns.
+- `deferred_nodes` counts matching names that could not be admitted, from
+  0 to 4,096. It must be zero when the graph is unavailable. The frame
+  includes only admitted names. Log metadata reports
+  the effective reader setting and ROS severity floor (10, 20, 30, 40 or 50
+  when enabled, 0 otherwise). Keep selection patterns and logger names out
+  of polls.
+- Each of up to 64 node rows requires a unique fully qualified ROS `name`
+  of at most 256 bytes and a `state`. The nullable fields are `instances`
+  (u32) and `last_seen_unix_ns` (u64). Reject invalid rows as a unit with
+  their poll. Visible instances and deferred names together must fit the
+  4,096-entry graph limit. Counts describe graph entries sharing the name, without
+  establishing process identity or lifecycle state.
+
+| Wire state | Graph available | Instances | Last seen |
+|---|---|---|---|
+| `waiting` | true | 0 | absent |
+| `visible` | true | 1–4,096 | exactly the poll timestamp |
+| `pending`, `missing` | true | 0 | required, no later than the poll |
+| `unknown` | false | absent | optional, no later than the poll |
+
+Status exposes `observation` as null until a poll arrives. It then reports
+the latest poll fields with `age_ns` and `fresh`. The producer and agent share
+a host. Age starts at the absolute difference between the poll and receipt
+Unix times, then advances on the monotonic clock. At three intervals without
+new evidence the agent reports `fresh: false`, clears graph availability and
+marks the retained rows `stale` with null counts. Producers cannot send
+`stale` as a wire state. Independent graph traffic cannot refresh these rows.
+When both agent and observer stop, consumers must also compare the last poll
+time with the current time. See the [observation contract](../docs/observation-profiles.md)
+for the disappearance and recovery rules.
+
 ## Regression checks
 
 Run from the checkout with the verification environment and debug binary.
@@ -78,7 +127,8 @@ It exercises observer conversions and the Python hook with stand-in ROS
 objects. On Unix with a C++17 compiler it also builds and runs the native
 recorder driver. These checks require no ROS graph or historical archive.
 
-The [valid stream](v1.ndjson) has all six event types. With full sampling,
+The [original valid stream](v1.ndjson) keeps the six legacy event types for
+comparison with earlier binaries. With full sampling,
 expect one log, a 30 ns service span, three callback spans and cumulative
 metrics. Invocation `001` meets its budget exactly, `002` misses by 1 ns and
 `003` has no schedule. Compare fixed timestamps and ID strings while allowing
@@ -87,8 +137,15 @@ generated trace and span IDs and metric collection timestamps to vary.
 Each line of [v1-invalid.ndjson](v1-invalid.ndjson) independently violates the
 schema. In order, the errors are an added version, a negative count, a null
 source filename, an unknown phase, a numeric invocation ID, an unknown
-schedule field and a missing count. The suite constructs malformed JSON,
-boundary-length lines and truncated streams as bytes.
+schedule field and a missing count. Additional cases cover a receipt on a
+snapshot, a zero receipt time, a short poll interval, an invalid severity
+floor, duplicate names, missing during a graph failure, a producer claiming
+staleness and an unknown node field. The [protocol tests](test_protocol.py)
+generate the valid profile replay with a current Unix timestamp and verify
+the maximum selection fits a single frame. The live test compares authenticated
+status with decoded OTLP across missing, stale, unknown and recovered states.
+The suite also constructs malformed JSON, boundary-length lines and truncated
+streams as bytes.
 
 ## Compare two agent builds
 
@@ -100,6 +157,7 @@ Without a reference executable, the tests still check the contract at zero and f
 
 - `serve` accepts up to 32 connections. Restrict the local interface to trusted producers. See [transport](#transport) for authentication and frame limits.
 - `ROSKVA_SAMPLE_RATE` accepts a fraction from 0 to 1. All eligible completed measurements reach cumulative histograms before trace sampling. A saturated capture path can lose records before aggregation. Service correlation retains at most 4,096 keys for 30 seconds within a collection session.
-- Agent admission holds up to 512 input records, 512 metric series including eight reserved loss counters, and eight queued packets per signal. Logs, metrics and traces each have a worker and retry independently. Serving mode allows five seconds in total for export drain. Batches flush every second or at 128 pending spans or logs. Gauges expire after 30 seconds without fresh evidence. A process restart resets cumulative state. Histograms and monotonic counters carry their accumulation start time.
+- Agent admission holds up to 512 input records, 512 regular metric series including eight reserved loss counters, and eight queued packets per signal. Logs, metrics and traces each have a worker and retry independently. Serving mode allows five seconds in total for export drain. Batches flush every second or at 128 pending spans or logs. Regular gauges expire after 30 seconds without fresh evidence. A process restart resets cumulative state. Histograms and monotonic counters carry their accumulation start time.
+- One separate profile snapshot provides at most 199 gauge points (seven observer values plus three per name). A new poll replaces those rows atomically. The agent retains the last snapshot during a stall and timestamps the stale transition at its deadline. Repeated exports preserve both the last poll time and that deadline.
 - Use `OTEL_EXPORTER_OTLP_ENDPOINT` or per-signal `OTEL_EXPORTER_OTLP_{LOGS,METRICS,TRACES}_ENDPOINT`, global `OTEL_EXPORTER_OTLP_HEADERS` and `OTEL_EXPORTER_OTLP_CERTIFICATE`. Credentials remain in the exporting agent. Base URLs retain their query string after the signal path is appended. Signal-specific URLs are used as supplied. The agent requires HTTP 200 with an `application/x-protobuf` response. It retries transport errors and HTTP 408, 429, 502, 503 and 504 up to three total attempts with bounded backoff. Local stderr and `ros2.collection.events` report data loss and rejected exports. Transport has no per-event durable acknowledgement.
 - Resource configuration uses `ROSKVA_SCOPE`, `ROSKVA_INSTANCE` and optionally `ROSKVA_ROBOT`. A missing instance ID gets a random value per run. Set a distinct, stable ID per agent for longitudinal queries. The reference deployment promotes bounded resource labels for dashboard filtering.

@@ -10,6 +10,8 @@ unzip -q "$work"/roskva-runtime-*.zip -d "$work/installed"
 cd "$work/installed"
 unset PYTHONPATH
 ./roskva --version
+./roskva config validate "$root/docs/proposals/navigation.yaml"
+python3 -I -B "$root/qualification/profile_abi.py" "$PWD"
 ./roskva observe --help >/dev/null
 ./roskva guide >/dev/null
 python3 "$root/qualification/recovery_smoke.py" --agent ./roskva-agent

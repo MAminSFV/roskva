@@ -11,6 +11,11 @@ RUN apt-get update && apt-mark hold ros-lyrical-rclcpp ros-lyrical-rclpy && \
 RUN python3 -m venv --system-site-packages /opt/witness && \
     /opt/witness/bin/pip install --no-cache-dir opentelemetry-proto==1.45.2
 ENV PYTHONDONTWRITEBYTECODE=1
+FROM runtime AS rehearsal
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ros-lyrical-nav2-planner ros-lyrical-nav2-navfn-planner \
+    ros-lyrical-nav2-lifecycle-manager ros-lyrical-tf2-ros \
+    && rm -rf /var/lib/apt/lists/*
 FROM runtime AS builder
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential git cmake python3-colcon-common-extensions \

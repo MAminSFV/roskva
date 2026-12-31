@@ -14,7 +14,7 @@ roskva dashboard up
 roskva observe --local --no-logs
 ```
 
-Open the printed link and check **Visible nodes**. Press Ctrl+C to stop observation. Run `roskva dashboard stop` to pause Grafana.
+Open the printed link and check **Domain · visible nodes**. Press Ctrl+C to stop observation. Run `roskva dashboard stop` to pause Grafana.
 
 ## Installation
 
@@ -84,6 +84,36 @@ Nodes 12 · Publishers 34 · Subscriptions 28
 
 If no nodes appear, compare with `ros2 node list` and retry with `roskva preview --seconds 10`.
 
+### Select nodes, topics and ROS logs
+
+Run `roskva preview --list` to see resolved node and topic names. For example, save this as `navigation.yaml` and replace the names with ones from your graph.
+
+```yaml
+version: 1
+namespaces: {include: ["/robot1"]}
+nodes: {include: ["/robot1/nav/planner_server", "/robot1/nav/**"]}
+topics: {include: ["/robot1/scan", "/robot1/nav/plan"]}
+logs: {enabled: false}
+```
+
+```bash
+roskva config validate navigation.yaml
+roskva preview --config navigation.yaml --seconds 5
+```
+
+Validation works without ROS. Preview shows selected names, publisher types, pending literal names and the planned log policy. A single star matches one path segment and a double star matches zero or more. Preview only runs discovery. During observation, selected node names leave the observer as metric labels. Use an exact name to track a node that might be absent at startup. A wildcard begins tracking a name when it first appears. Graph counts still cover the visible domain.
+
+Logs default off in profiles. To allow warnings and errors from your navigation loggers, replace the `logs` entry with the following block. Verify the actual logger names first. ROS namespaces do not filter the shared log stream.
+
+```yaml
+logs:
+  enabled: true
+  min_severity: WARN
+  loggers:
+    include: ["robot1.nav.**"]
+    exclude: ["robot1.nav.diagnostics.**"]
+```
+
 ## Local Grafana
 
 Check Docker Engine and Compose v2 with `docker info` and `docker compose version`. Allow room for five containers alongside ROS. Only this optional dashboard needs Docker during observation.
@@ -105,7 +135,7 @@ export ROSKVA_SCOPE=lab-pilot-01
 roskva observe --local --no-logs
 ```
 
-Look for `graph_available` and select `lab-pilot-01` in [ROS 2 observation](http://127.0.0.1:3000/d/ros2-observation). Compare **Visible nodes** with the preview. Check the time range because stopped sessions can still appear. The underlying metric is `ros2.graph.nodes` with resource attribute `ros2.scope`.
+Look for `graph_available` and select `lab-pilot-01` in [ROS 2 observation](http://127.0.0.1:3000/d/ros2-observation). Compare **Domain · visible nodes** with the preview. Check the time range because stopped sessions can still appear. The underlying metric is `ros2.graph.nodes` with resource attribute `ros2.scope`.
 
 Press Ctrl+C to stop observation. The application continues. To inspect an approved topic, replace `/scan` and start again.
 
@@ -115,7 +145,36 @@ roskva observe --local --no-logs --topic /scan
 
 Check for full coverage and an increasing `received` count. Topic metrics include names, counts and timing. Payloads stay out of these metrics. Subscribing can increase network traffic.
 
-**Data boundary** — Omitting `--no-logs` exports visible `/rosout` bodies, logger names and source locations, even with a single selected topic. The flag only controls this observer's automatic log reader.
+To run the YAML selection above, stop the current observer and use one profile in place of `--topic`.
+
+```bash
+roskva observe --local --config navigation.yaml
+```
+
+Open the observer's printed link to **Roskva · ROS 2 observation**. Check the scope and last 15 minutes. **Observer data** and **Last poll age** describe a profiled run at the end of that range. With no profile, start at the domain totals. Restart observation to apply YAML edits. The dashboard filters only change the view.
+
+### Check a selected node
+
+A planner can disappear while **Domain · visible nodes** stays constant. Select **Namespace** `/robot1` to see only its nodes and topics. In **Selected nodes**, click `/robot1/nav/planner_server` to focus **Node presence**. Check the instance count and last sighting. Multiple instances share one name. A dash means there is no measurement. Choose **All** under **Node** to restore the other rows. Reload the page for newly discovered options or enter a full name directly.
+
+| State | Meaning |
+|---|---|
+| Waiting | The exact name has never appeared in this observer session. |
+| Visible | One or more graph entries have this name. A returning name is visible again. |
+| Pending | The first successful poll without a previously seen name. |
+| Missing | At least two successive valid polls could not find the name. |
+| Unknown | Discovery failed. Wait for new evidence. |
+| Stale | Three poll intervals elapsed without an update. Check the observer and its connection. |
+
+At the default interval, nine seconds without a poll makes the data stale. **Missing nodes** then shows no current rows. A missing node indicates loss of discovery visibility. Its process could still be running. With local producer credentials, `roskva-agent status` also shows `observation.nodes`.
+
+### Compare topics and logs
+
+Drag across a transition on the timeline to zoom the whole dashboard. Compare **Topic coverage**, **Last receipt age** and **Matched and visible publishers** for `/robot1/nav/plan` and `/robot1/scan`. If scan receipts continue, check whether plan publishers disappeared or the topic went quiet. **Received messages per second** and **Receipt gap p95** need multiple samples. A quiet planner can be normal between requests.
+
+The example profile starts with **Logs disabled**. For an approved run with logs enabled, check the **Forwarding severity floor**. Enter a full logger such as `robot1.nav.controller_server` in **Logger** and press Enter. Select **WARN**, **ERROR** and **FATAL** together for warnings and above. **No matching logs received** means the stored lines in this window did not match. Lowering severity in Grafana cannot recover filtered messages. Logger names are independent of node names. **Log decisions in range** shows observer-wide counter increases and needs a baseline.
+
+**Data boundary** — Without a profile, omitting `--no-logs` exports visible `/rosout` bodies, logger names and source locations, even with a single selected topic. With a profile, the observer receives the shared stream only if enabled and filters by logger and severity before forwarding. `--no-logs` always disables this reader.
 
 **Local routing** — `--local` ignores inherited OTLP destinations and credentials and targets 127.0.0.1:4318. ROS discovery still uses the configured network.
 

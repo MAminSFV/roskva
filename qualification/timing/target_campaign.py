@@ -348,7 +348,7 @@ def verified_members(root, hashes):
     # is one of the eight pinned inputs and the acquisition kit runs standalone.
     members = {"roskva-agent": hashes["roskva-agent"]}
     members.update({name: value for name, value in hashes.items()
-                    if name in {"roskva", "native/launch_profile.py"} or
+                    if name in {"roskva", "libroskva_profile.so", "native/launch_profile.py"} or
                     name.startswith(("observer/", "shared_io/", "launch/", "adapters/", "roskva_cli/"))})
     for folder in ("adapters", "roskva_cli"):
         for source in (root / folder).rglob("*.py"):

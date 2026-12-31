@@ -34,6 +34,9 @@ class RegistryTests(unittest.TestCase):
         scripts = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["scripts"]
         self.assertEqual(scripts["roskva"], "roskva:main")
         self.assertTrue(set(binaries).isdisjoint(scripts))
+        library, = [t for t in package["targets"] if "cdylib" in t["kind"]]
+        self.assertEqual(library["name"], "roskva_profile")
+        self.assertIn("rlib", library["crate_types"])
 
     def test_crate_contains_only_agent_and_its_test_inputs(self):
         subprocess.run(["cargo", "package", "--no-verify", "--offline", "--locked", "--allow-dirty",
@@ -88,7 +91,8 @@ class RegistryTests(unittest.TestCase):
     def test_native_wheel_payload_matches_operator_inventory(self):
         agent = self.work / "agent"
         agent.write_bytes(b"test")
-        expected = {*inventory.RUNTIME_PATHS, inventory.AGENT, "GETTING_STARTED.html"}
+        agent.with_name("libroskva_profile.so").write_bytes(b"fixture profile")
+        expected = {*inventory.RUNTIME_PATHS, inventory.AGENT, "libroskva_profile.so", "GETTING_STARTED.html"}
         for machine, arch in (("aarch64", "arm64"), ("x86_64", "amd64")):
             with self.subTest(machine=machine), patch.dict(os.environ, {"ROSKVA_AGENT_BINARY": str(agent)}), \
                     patch.object(runtime, "validate_binary") as validate:

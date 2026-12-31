@@ -148,6 +148,22 @@ class OperatorTests(unittest.TestCase):
             popen.assert_called_once()
             agent.terminate.assert_called_once()
 
+    def test_profile_observer_requires_compatible_authenticated_agent(self):
+        for version in [None, "1", True, 2]:
+            status = status_result()
+            report = json.loads(status.stdout)
+            if version is not None:
+                report["profile_protocol"] = version
+            status.stdout = json.dumps(report)
+            agent = Mock(poll=Mock(return_value=None))
+            with self.subTest(version=version), patch.dict(os.environ, {}, clear=True), \
+                    patch("subprocess.Popen", return_value=agent) as popen, \
+                    patch("secrets.token_hex", return_value=SESSION), \
+                    patch("subprocess.run", return_value=status), self.assertRaisesRegex(RuntimeError, "incompatible"):
+                launch.supervise([], profile=b"version: 1")
+            popen.assert_called_once()
+            agent.terminate.assert_called_once()
+
     def test_managed_scope_must_fit_in_local_status(self):
         with patch.dict(os.environ, {"ROSKVA_SCOPE": "µ" * 129}), \
                 patch("subprocess.Popen") as popen, self.assertRaisesRegex(RuntimeError, "256"):

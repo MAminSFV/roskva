@@ -140,7 +140,11 @@ class WorkflowTests(unittest.TestCase):
         jobs = self.workflows["verify"]["jobs"]
         self.assertEqual(jobs["docker"]["uses"], "./.github/workflows/docker-dropin.yml")
         self.assertEqual(jobs["userland"]["uses"], "./.github/workflows/amd64-userlands.yml")
-        self.assertIn("deployment/live_check.py", commands(jobs["lgtm"]))
+        backend = commands(jobs["lgtm"])
+        self.assertIn("deployment/live_check.py", backend)
+        self.assertIn("qualification/lgtm/dashboard_promql.py", backend)
+        self.assertIn("qualification/lgtm/profile_dashboard.py", backend)
+        self.assertIn("results/profile-dashboard.json", backend)
         self.assertIn("native/ci-linux.sh", commands(jobs["lyrical-linux"]))
         self.assertEqual({entry["arch"] for entry in jobs["lyrical-linux"]["strategy"]["matrix"]["include"]},
                          {"amd64", "arm64"})
@@ -311,6 +315,11 @@ esac
         checks = commands(self.workflows["verify"]["jobs"]["lyrical-linux"])
         self.assertIn("versions.py debian", checks)
         self.assertIn("versions.py cargo", checks)
+        self.assertIn("cmp target/release/libroskva_profile.so /usr/lib/roskva/libroskva_profile.so", checks)
+        for fixture in ("profile_preview.py", "profile_live.py"):
+            run = checks.index("qualification/" + fixture)
+            self.assertLess(checks.index("versions.py debian"), run)
+            self.assertLess(run, checks.index("apt-get remove"))
 
     def test_publishing_requires_manual_tag_full_acceptance_and_version_specific_review(self):
         release = self.workflows["release"]
@@ -323,7 +332,24 @@ esac
         self.assertEqual(set(self.workflows["native-build"]["on"]), {"workflow_call"})
         self.assertIn("just verify", commands(build))
         self.assertIn("just release", commands(build))
-        upload, = [s for s in build["steps"] if s.get("uses", "").startswith("actions/upload-artifact@")]
+        evidence, upload = [s for s in build["steps"] if s.get("uses", "").startswith("actions/upload-artifact@")]
+        build_code = commands(build)
+        self.assertLess(build_code.index("sha256sum --check SHA256SUMS"), build_code.index("just rehearsal-image"))
+        self.assertLess(build_code.index("just rehearsal-image"), build_code.index("just rehearse "))
+        self.assertIn('just rehearse dist/release/${{ matrix.arch }} results/rehearsal "$GITHUB_SHA"', build_code)
+        self.assertEqual(evidence["with"]["name"], "rehearsal-${{ matrix.arch }}")
+        self.assertEqual(evidence["with"]["path"], "results/rehearsal/**/*.json")
+        self.assertEqual(evidence["with"]["retention-days"], 3)
+        checks = self.workflows["native-build"]["jobs"]["rehearsal"]
+        self.assertEqual(checks["needs"], "build")
+        self.assertEqual([s["with"] for s in checks["steps"]
+                          if s.get("uses", "").startswith("actions/download-artifact@")],
+                         [{"pattern": "rehearsal-*", "path": "results"}, {"pattern": "verified-*", "path": "inputs"}])
+        verify = commands(checks)
+        self.assertIn("for cpu in amd64 arm64", verify)
+        self.assertLess(verify.index('qualification/run.py rehearsal "inputs/verified-$cpu" "results/rehearsal-$cpu" '
+                                     '--revision "$GITHUB_SHA" --verify-transfer "$cpu"'),
+                        verify.index('just score-rehearsal "$GITHUB_SHA" results/rehearsal-amd64 results/rehearsal-arm64'))
         self.assertGreater(upload["with"]["compression-level"], 0)
         prefix = "dist/release/${{ matrix.arch }}/"
         expected = {"roskva-runtime-*.zip", "roskva-work-kit-*.zip", "ros-lyrical-roskva-agent_*.deb",

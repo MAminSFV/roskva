@@ -12,8 +12,12 @@ Run from the repository root. `just verify` and `just smoke` exercise the portab
 
 | Target | What it checks |
 |---|---|
+| `live` | [Live node presence, recovery, topic admission and filtered logs](../docs/observation-profiles.md#live-acceptance) |
+| `load`, `rehearsal` | [Matched load and native release rehearsal](#native-release-rehearsal) |
+| `profiles` | [Two-robot discovery and profile selection](../docs/observation-profiles.md#acceptance-gates) |
 | `clock`, `service`, `scopes` | [Clock provenance, correlation and isolation](#signals-and-security) |
 | `security`, `middleware`, `zenoh` | Reader permissions, installed Cyclone DDS witnesses and Zenoh controls |
+| `dashboard`, `promql` | [Profile dashboard replay and offline query checks](#profile-dashboard) |
 | `lgtm`, `export` | [Grafana queries and OTLP delivery](#backend-and-recovery) |
 | `lifecycle`, `recovery`, `outage` | Workload continuity, agent restart and gateway recovery |
 | `timing` | [V5 workload and resource budgets](timing.md) |
@@ -24,6 +28,35 @@ For execution boundaries, follow [Python and C++ callback checks](callbacks.md).
 ## Prepare a trial
 
 Use an isolated domain with no actuators. Source ROS 2 Lyrical and any overlays, then activate a matching Python environment with the [decoder dependencies](test-requirements.txt). Install the fixture interfaces before live tests. Use fresh output paths and unused domains. Record the revision, package hashes, target, middleware and frozen limits. Retain failures and raw evidence privately.
+
+### Live observation profiles
+
+Install the matching operator package and use an empty local domain. Run `just qualify live --domain 91 --roskva /usr/bin/roskva`. The trial checks authenticated agent status and loopback OTLP. Both trials check the effective log policy, observer freshness, graph availability and the last topic receipt time.
+
+With logging enabled the fixture replaces a selected planner with an unrelated node, then restores the planner. At each stable phase the independent ROS witness and exported graph must report four nodes. Require visible, missing and visible again for the planner, a frozen last-seen time during absence and a newer time after recovery. While the planner is missing, verify one scan receipt in the same snapshot and receive the expected warning before restoring it. The wildcard driver must remain visible and an unseen literal must keep waiting. Check that sibling and excluded names stay private. Periodic exports may miss transient states. The portable tests cover individual reconciliation steps.
+
+### Native release rehearsal
+
+Use one native AMD64 and one native ARM64 Linux machine with Docker Compose v2, Rust from the repository toolchain, Python 3.11+ and Just. Start from the same clean commit on both. Keep the source checkout and the trusted checksum file from the build. Each host needs its own matching ZIP and Debian package.
+
+```bash
+just verify
+just smoke
+just release
+just rehearsal-image
+cpu=$(python3 -B -c 'from deployment.runtime import architecture; print(architecture())')
+just rehearse "dist/release/$cpu" "results/rehearsal-$cpu" "$(git rev-parse HEAD)"
+```
+
+The driver checks the package inputs before starting Docker. Each phase uses a disposable container with a read-only runtime and fixtures. Installation and SROS2 run without external networking. The remaining phases use a dedicated internal Compose network with no host ports. The driver removes its stack and volumes on exit. Keep the entire new evidence directory, including `run.json`, phase logs, package lists and query results. A failed phase returns nonzero even if later phases succeed. Inspect its `trial.log` and retry in a fresh directory.
+
+Copy both evidence trees to a review machine. From the same checkout, rescore the raw JSON for [Q01–Q09](../docs/observation-profiles.md#rehearsal-acceptance). The command prints the CPU identities, OTLP body rates, peak RSS values and pairwise ratios.
+
+```bash
+just score-rehearsal "$(git rev-parse HEAD)" results/rehearsal-amd64 results/rehearsal-arm64
+```
+
+For development, use `local-workspace` in place of the revision only for packages whose manifest carries that marker. To use separate local Lyrical and Nav2 images or a pinned dashboard mirror, see `just qualify rehearsal --help`. This lower-level command collects evidence only. To isolate a workload discrepancy, run `just qualify load --roskva /usr/bin/roskva --domain 91 --out results/load.json` in a disposable Lyrical domain with the decoder active. Start a local router for Zenoh. Keep workload data private.
 
 ## Signals and security
 
@@ -41,6 +74,24 @@ just qualify security --agent "$agent" --domain 131 --out results/access.json
 - **Scopes** — Verify two robots with identical local names remain distinct through endpoint churn. The fixture caps each at 28 logical metric series.
 - **Access** — Check the signed grant and independent witness. Require positive public receipts, zero private receipts and no denied name in OTLP. Search diagnostics and telemetry for both payload canaries. Review [reader denial limits](security/reader_prefilter.md).
 - **Cold starts** — The [Cyclone DDS trial](docker/operator.sh) runs 20 starts per CPU. The client provider must capture all three permitted calls per start with exact timestamps. Score the passive observer separately. A graph match can precede actual delivery.
+
+## Profile dashboard
+
+Run from the checkout or extracted qualification kit. The [G01–G07 scenarios](../docs/observation-profiles.md#dashboard-acceptance) combine automated and visual checks. The checks use the dashboard's own expressions. Keep generated evidence private.
+
+1. Run `just verify` for the portable JSON, query wiring, replay scorer, workflow and packaging checks. With Prometheus 3.5.0 `promtool` on PATH, run `just qualify promql --out results/dashboard-rules.json`. This evaluates scope collisions, observer identity, poll boundaries, gaps, retirement, recovery, topic gauges and empty ranges offline.
+2. On a disposable local stack, run the commands below. The test sends synthetic polls, topic observations and logs through two Rust replay agents under unique scopes. It checks the provisioned instant and range queries through Grafana's Mimir and Loki proxies. Both success and failure produce evidence with the agent hash, scopes, transition times, queries and returned samples.
+
+```bash
+cargo build --locked
+docker compose -f deployment/compose.yaml up -d
+python3 deployment/check.py
+just qualify dashboard --agent target/debug/roskva-agent --out results/profile-dashboard.json
+```
+
+3. Follow the [operator walkthrough](../docs/dashboard.md#investigate-a-missing-planner) using a test graph and the same installed dashboard. Record Grafana version, source revision, exact scope and range, browser size and screenshots for G01–G07. Verify a planner click and a time drag, empty selection after auto-refresh, disabled and unmatched logs, partial coverage, loss of discovery, stale observer and recovery. Repeat the [unmodified Nav2 pilot](../docs/dashboard.md#nav2-demo) and verify its INFO message, timer panels and span history. Stop the test stack with `docker compose -f deployment/compose.yaml stop`.
+
+The full verification workflow runs the offline PromQL and provisioned replay checks in its LGTM job. Preserve the separate live ROS, visual and Nav2 evidence before claiming release qualification.
 
 ## Backend and recovery
 

@@ -1,5 +1,7 @@
 // SPDX-FileCopyrightText: 2026 M. Amin Safavi
 // SPDX-License-Identifier: Apache-2.0
+mod profile_poll;
+pub use profile_poll::ProfilePoll;
 use serde::Deserialize;
 use std::io::{self, BufRead, BufReader, Write};
 use std::net::{TcpListener, TcpStream};
@@ -12,6 +14,7 @@ use std::time::Duration;
 #[derive(Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Event {
+    ProfilePoll(ProfilePoll),
     Graph {
         nodes: u32,
         publishers: u32,
@@ -21,6 +24,7 @@ pub enum Event {
         topic: String,
         count: u32,
         gap_ns: Option<u64>,
+        receipt_unix_ns: Option<u64>,
         visible: Option<u32>,
         matched: Option<u32>,
         coverage: String,
@@ -114,6 +118,25 @@ impl Boundary {
     }
 }
 
+impl Event {
+    // Live and replay check the same cross-field invariants before admission.
+    fn valid(&self) -> bool {
+        match self {
+            Self::ProfilePoll(poll) => poll.valid(),
+            Self::Topic {
+                count,
+                receipt_unix_ns: Some(stamp),
+                ..
+            } => *count > 0 && valid_stamp(*stamp),
+            _ => true,
+        }
+    }
+}
+
+fn valid_stamp(ns: u64) -> bool {
+    (1..=i64::MAX as u64).contains(&ns)
+}
+
 const MAX_FRAME: usize = 32 * 1024;
 pub fn line<R: BufRead>(reader: &mut R, buffer: &mut Vec<u8>, max: usize) -> io::Result<bool> {
     buffer.clear();
@@ -154,9 +177,9 @@ pub fn read_events<R: BufRead>(
 ) -> io::Result<()> {
     let mut buffer = Vec::new();
     while line(&mut reader, &mut buffer, MAX_FRAME)? {
-        let event = match serde_json::from_slice(&buffer) {
-            Ok(value) => value,
-            Err(_) => {
+        let event = match serde_json::from_slice::<Event>(&buffer) {
+            Ok(value) if value.valid() => value,
+            _ => {
                 stats.invalid.fetch_add(1, Ordering::Relaxed);
                 if replay {
                     return Err(io::ErrorKind::InvalidData.into());

@@ -8,9 +8,10 @@ import secrets
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 
-from .environment import AGENT, LOCAL_COLLECTOR
+from .environment import AGENT, LOCAL_COLLECTOR, ROOT
 
 
 def stop(child):
@@ -48,7 +49,19 @@ def start(stack, command, env, **kwargs):
     return child
 
 
-def start_agent(stack, env, ros, local):
+def start_observer(stack, arguments, env, profile):
+    command = [sys.executable, "-m", "observer"]
+    if profile is None:
+        return start(stack, [*command, *arguments], env, cwd=ROOT)
+    # Use a fresh descriptor per spawn. Never reopen the operator's file or
+    # put the profile in the process arguments or environment.
+    with tempfile.TemporaryFile() as snapshot:
+        snapshot.write(profile)
+        snapshot.seek(0)
+        return start(stack, [*command, "--profile-stdin", *arguments], env, cwd=ROOT, stdin=snapshot)
+
+
+def start_agent(stack, env, ros, local, *, profiled=False):
     # Another process may already be listening with the same producer token.
     # Only this new server receives the challenge. The status client never does.
     session = secrets.token_hex(16)
@@ -65,6 +78,9 @@ def start_agent(stack, env, ros, local):
                 if (snapshot["session_id"] != session
                         or snapshot["resource"]["ros2.scope"] != env["ROSKVA_SCOPE"]):
                     raise RuntimeError("local agent session or scope mismatch")
+                if profiled and (type(snapshot.get("profile_protocol")) is not int
+                                 or snapshot["profile_protocol"] != 1):
+                    raise RuntimeError("incompatible agent for profile telemetry. Install a matching Roskva package.")
                 if local and snapshot["export_origins"] != {
                         signal: LOCAL_COLLECTOR for signal in ("logs", "metrics", "traces")}:
                     raise RuntimeError("local agent export origins mismatch")

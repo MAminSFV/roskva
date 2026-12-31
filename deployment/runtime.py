@@ -9,16 +9,17 @@ from pathlib import Path
 import platform
 import stat
 import subprocess
+import sys
 import tempfile
 import time
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 if __package__:
-    from .inventory import AGENT, EXECUTABLES, LICENSE_FILES, RUNTIME_PATHS, copy_sources, runtime_sources, verify_archive as check_zip
+    from .inventory import AGENT, EXECUTABLES, LICENSE_FILES, RUNTIME_PATHS, copy_sources, profile_library, runtime_sources, verify_archive as check_zip
     from .versions import debian_version, version
     from .webdocs import render
 else:
-    from inventory import AGENT, EXECUTABLES, LICENSE_FILES, RUNTIME_PATHS, copy_sources, runtime_sources, verify_archive as check_zip
+    from inventory import AGENT, EXECUTABLES, LICENSE_FILES, RUNTIME_PATHS, copy_sources, profile_library, runtime_sources, verify_archive as check_zip
     from versions import debian_version, version
     from webdocs import render
 
@@ -48,11 +49,21 @@ def validate_binary(binary, system, arch):
     # The pre-rename agent reports the same RC version but reads different settings.
     if not subprocess.check_output([binary, "--help"], text=True).startswith(AGENT + " "):
         raise ValueError(f"expected a {AGENT} binary")
+    library = binary.with_name(profile_library(system))
+    if library.is_symlink() or not library.is_file():
+        raise ValueError(f"expected a native {library.name} alongside {AGENT}")
+    # Check in an isolated interpreter. A library with the wrong architecture,
+    # missing symbol or incompatible ABI must never make it into a native build.
+    subprocess.run([sys.executable, "-I", "-c",
+                    "import ctypes, sys; lib = ctypes.CDLL(sys.argv[1]); "
+                    "sys.exit(lib.roskva_profile_abi() != 2)", library.resolve()], check=True)
 
 
 def stage(folder, binary, metadata):
     files = runtime_sources(ROOT)
     files[AGENT] = binary
+    library = profile_library(metadata.get("system"))
+    files[library] = binary.with_name(library)
     copy_sources(folder, files, runtime=True)
     checksums = {name: digest(folder / name) for name in sorted(files)}
     page = folder / "GETTING_STARTED.html"
@@ -97,7 +108,8 @@ def work_kit(target, packages, epoch):
 
 
 def verify_archive(path, manifest):
-    if set(manifest["sha256"]) != {*RUNTIME_PATHS, AGENT, "GETTING_STARTED.html"}:
+    library = profile_library(manifest.get("system"))
+    if set(manifest["sha256"]) != {*RUNTIME_PATHS, AGENT, library, "GETTING_STARTED.html"}:
         raise ValueError("unexpected runtime contents")
     check_zip(path, manifest)
 

@@ -16,6 +16,11 @@ case "${1:-}" in
         echo 'd01fe75620737e7319bedcee93cd3a44d312ed0c0702cff6d4ea3e1a1f98b482  coverage.tgz' | sha256sum -c -
         tar -xzf coverage.tgz -C ros2-tools cargo-llvm-cov
         ;;
+    promtool)
+        curl -fsSL --retry 3 https://github.com/prometheus/prometheus/releases/download/v3.5.0/prometheus-3.5.0.linux-amd64.tar.gz -o prometheus.tgz
+        echo 'e811827af26d822afb09a4f28314f61b618b12cff5369835a67f674d8b46f39a  prometheus.tgz' | sha256sum -c -
+        tar -xzf prometheus.tgz -C ros2-tools --strip-components=1 prometheus-3.5.0.linux-amd64/promtool
+        ;;
     just)
         case "$(uname -m)" in
             aarch64) sha=748237128c4c40cbdabc65e841d05ceba13cc23a91eaba395495894c1d9764df ;;
@@ -31,6 +36,6 @@ case "${1:-}" in
         echo '318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6  ros2-tools/cosign' | sha256sum -c -
         chmod +x ros2-tools/cosign
         ;;
-    *) echo 'Expected actionlint, cargo-llvm-cov, just or cosign' >&2; exit 2 ;;
+    *) echo 'Expected actionlint, cargo-llvm-cov, just, promtool or cosign' >&2; exit 2 ;;
 esac
 echo "$PWD/ros2-tools" >> "${GITHUB_PATH:?}"

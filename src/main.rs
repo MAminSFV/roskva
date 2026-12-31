@@ -8,6 +8,7 @@ mod telemetry;
 
 use export::{Encoder, Error, Exporter, Packet};
 use input::{Event, Stats};
+use roskva_profile::profile;
 use std::env;
 use std::io;
 use std::net::{Ipv4Addr, TcpListener};
@@ -17,7 +18,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 use telemetry::Telemetry;
 
-const HELP: &str = "roskva-agent serve | replay | status\n\nstatus: query the running local agent using its producer token and port.\nserve: authenticated local TCP input on 127.0.0.1 (ROSKVA_PORT, default 43190).\nSet ROSKVA_TOKEN to a secret of 16–256 printable ASCII bytes.\nreplay: read newline-delimited JSON events from stdin and flush at EOF.\nBoth modes export via OTLP/HTTP protobuf (OTEL_EXPORTER_OTLP_ENDPOINT).\nSet ROSKVA_SAMPLE_RATE to a fraction 0..1 (default 1).";
+const HELP: &str = "roskva-agent serve | replay | status | profile validate | profile preview\n\nprofile: validate YAML or resolve a JSON discovery snapshot on stdin, without telemetry.\nstatus: query the running local agent using its producer token and port.\nserve: authenticated local TCP input on 127.0.0.1 (ROSKVA_PORT, default 43190).\nSet ROSKVA_TOKEN to a secret of 16–256 printable ASCII bytes.\nreplay: read newline-delimited JSON events from stdin and flush at EOF.\nBoth modes export via OTLP/HTTP protobuf (OTEL_EXPORTER_OTLP_ENDPOINT).\nSet ROSKVA_SAMPLE_RATE to a fraction 0..1 (default 1).";
 #[derive(Clone, Copy, Default, serde::Serialize)]
 struct SignalHealth {
     #[serde(skip)]
@@ -89,6 +90,7 @@ fn local_credentials() -> Result<(u16, String), Error> {
 fn run() -> Result<(), Error> {
     let args = env::args().skip(1).collect::<Vec<_>>();
     let replay = match args.as_slice() {
+        [cmd, action] if cmd == "profile" => return profile::command(action),
         [cmd] if cmd == "status" => {
             let (port, token) = local_credentials()?;
             return status::query(port, &token);
@@ -239,6 +241,8 @@ fn run() -> Result<(), Error> {
         if timed && let Ok(first) = queries.try_recv() {
             let mut snapshot = state.activity.as_ref().unwrap().snapshot();
             snapshot["schema"] = 1.into();
+            snapshot["profile_protocol"] = profile::PROFILE_PROTOCOL.into();
+            snapshot["observation"] = state.observation_status();
             snapshot["session_start_unix_ns"] = session_start.into();
             if let Some(id) = &session_id {
                 snapshot["session_id"] = id.as_str().into();

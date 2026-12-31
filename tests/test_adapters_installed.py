@@ -37,6 +37,63 @@ class InstalledAdapters(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout
 
+    def test_profile_preview_uses_installed_rust_engine_before_and_after_discovery(self):
+        target = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")).resolve()
+        (self.kit / "roskva-agent").symlink_to(target / "debug/roskva-agent")
+        cli = self.kit / "roskva"
+        sample = self.app / "navigation.yaml"
+        sample.write_bytes((ROOT / "docs/proposals/navigation.yaml").read_bytes())
+        # Any attempt to initialize the exporter or read its configuration should fail.
+        self.env.update(ROSKVA_SAMPLE_RATE="invalid", OTEL_EXPORTER_OTLP_ENDPOINT="invalid")
+        self.assertIn("Valid observation profile", self.invoke(cli, "config", "validate", sample.name))
+        pkg = self.ros / "rclpy"
+        pkg.mkdir()
+        (pkg / "__init__.py").write_text("""
+from contextlib import nullcontext
+def init(args):
+    print("ROS initialized")
+    return nullcontext()
+""")
+        (pkg / "utilities.py").write_text("def get_rmw_implementation_identifier(): return 'fixture'\n")
+        (pkg / "node.py").write_text("""
+from types import SimpleNamespace
+class Node:
+    def __init__(self, name, enable_rosout, start_parameter_services):
+        assert not enable_rosout and not start_parameter_services
+        self.name = name
+        self.context = SimpleNamespace(get_domain_id=lambda: 42)
+    def get_name(self): return self.name
+    def get_namespace(self): return "/"
+    def get_node_names_and_namespaces(self):
+        return [(self.name, "/"), ("lidar", "/robot1"), ("planner", "/robot1/nav"),
+                ("planner", "/robot1/nav"), ("planner", "/robot10/nav")]
+    def get_topic_names_and_types(self):
+        return [("/robot1/scan", []), ("/robot1/nav/plan", []), ("/robot10/scan", [])]
+    def get_publishers_info_by_topic(self, topic):
+        ns, _, name = topic.rpartition("/")
+        return [SimpleNamespace(node_name="source", node_namespace=ns,
+                                topic_type="pkg/msg/" + name.title())]
+    def get_subscriptions_info_by_topic(self, topic): return []
+    def destroy_node(self): pass
+""")
+        inventory = self.invoke(cli, "preview", "--list", "--seconds", "1")
+        self.assertIn("/robot10/nav/planner", inventory)
+        self.assertIn("/robot10/scan", inventory)
+        self.assertNotIn("roskva_preview_", inventory)
+        out = self.invoke(cli, "preview", "--config", sample.name, "--seconds", "1")
+        self.assertIn("Nodes 4 · Publishers 3", out)
+        self.assertIn("/robot1/nav/planner · 2 visible", out)
+        self.assertIn("/robot1/scan · pkg/msg/Scan", out)
+        self.assertIn("/robot1/nav/cmd_vel · waiting for publisher", out)
+        self.assertIn("WARN and above", out)
+        self.assertNotIn("/robot10", out)
+        sample.write_text("version: 1\nnodes: {incldue: [/a]}")
+        failed = subprocess.run([sys.executable, cli, "preview", "--config", sample.name],
+                                cwd=self.app, env=self.env, timeout=8, capture_output=True, text=True)
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn("incldue", failed.stderr)
+        self.assertNotIn("ROS initialized", failed.stdout)
+
     def test_launch_deadlines_with_the_wheel_entry_point_already_imported(self):
         # The wheel exports roskva.main, while launch/roskva.py is an executable.
         (self.ros / "roskva.py").write_text("def main(): pass\n")
@@ -69,7 +126,7 @@ node = Obj(resolve_service_name=lambda name: "/robot" + name,
            resolve_topic_name=lambda name: name.replace("/robot/", "/bound/"))
 selected, requests = resolve_selections(node, options)
 messages = []
-receiver = Obj(sender=Obj(emit=messages.append), options=selected)
+receiver = Obj(sender=Obj(emit=messages.append), options=selected, profile=None)
 start = time.time_ns()
 Observer.log(receiver, Obj(msg="receipt", name="wheel", level=20, file="", function="", line=0,
                            stamp=Obj(sec=-1, nanosec=7)))

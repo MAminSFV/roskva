@@ -25,6 +25,8 @@ class PackagingTests(unittest.TestCase):
         self.directory = Path(temp.name)
         self.agent = self.directory / "fixture"
         self.agent.write_bytes(b"test executable")
+        self.library = self.directory / inventory.profile_library()
+        self.library.write_bytes(b"test profile library")
         self.folder = self.directory / "payload"
         self.manifest = runtime.stage(self.folder, self.agent, {"version": runtime.version()})
 
@@ -38,8 +40,14 @@ class PackagingTests(unittest.TestCase):
             self.assertIn("GETTING_STARTED.md", files)
             self.assertIn("GETTING_STARTED.html", files)
             self.assertIn("observer/preview.py", files)
+            self.assertIn("adapters/observer/profile.py", files)
+            self.assertEqual(archive.read(self.library.name), self.library.read_bytes())
             self.assertIn("dashboard/check.py", files)
-            self.assertIn("dashboard/grafana/dashboards/ros2.json", files)
+            for name in inventory.DASHBOARD:
+                self.assertEqual(archive.read("dashboard/" + name),
+                                 (runtime.ROOT / "deployment" / name).read_bytes())
+            self.assertFalse(any(name.startswith("examples/grafana/") for name in files))
+            self.assertIn(b"Node presence", archive.read("GETTING_STARTED.html"))
             pins = json.loads(archive.read("dashboard/pins.json"))["services"]
             self.assertEqual(set(pins), {"collector", "grafana", "loki", "mimir", "tempo"})
             self.assertTrue(all("@sha256:" in row["image"] for row in pins.values()))
@@ -71,6 +79,10 @@ class PackagingTests(unittest.TestCase):
                 self.assertIn("--release", command)
                 self.assertEqual("link-arg=-Wl,-reproducible,-oso_prefix,." in command, expected)
                 self.assertEqual(command[0], "rustc" if expected else "build")
+                if expected:
+                    self.assertIn("--lib", command)
+                    self.assertIn("--bin", command)
+                    self.assertEqual(command.count("link-arg=-Wl,-reproducible,-oso_prefix,."), 2)
 
     def test_nav2_build_context_contains_the_runtime_sources(self):
         # Consume the real tar stream without running a container or reaching a registry.
@@ -95,6 +107,7 @@ class PackagingTests(unittest.TestCase):
         target = self.directory / "cargo"
         (target / "release").mkdir(parents=True)
         (target / "release" / runtime.AGENT).write_bytes(b"fixture")
+        (target / "release" / "libroskva_profile.so").write_bytes(b"linux profile")
         packager = "verification/package.py"
         subprocess.run([sys.executable, runtime.ROOT / packager, "--stage-source", "--output", source], check=True)
         self.assertFalse((source / "verification/evidence").exists())
@@ -110,7 +123,8 @@ class PackagingTests(unittest.TestCase):
                     "qualification/outage/package_candidate.py", "native/tests/dispatch_negative_control.py",
                     "docs/history/campaigns.json", "docs/history/report.md", "docs/internal.md",
                     "verification/status.md", "verification/evidence/private.py", "qualification/results/capture.md",
-                    "qualification/evidence/private.py", "qualification/dist/payload.py")
+                    "qualification/evidence/private.py", "qualification/dist/payload.py",
+                    "qualification/lean/.lake/packages/unrelated/Private.lean")
         for name in unwanted:
             (source / name).parent.mkdir(parents=True, exist_ok=True)
             (source / name).write_text("local")
@@ -118,6 +132,7 @@ class PackagingTests(unittest.TestCase):
                         "--output", self.directory], cwd=source, check=True,
                        env={**os.environ, "CARGO_TARGET_DIR": str(target)})
         with ZipFile(self.directory / "roskva-linux-x86_64.zip") as archive:
+            self.assertEqual(archive.read("libroskva_profile.so"), b"linux profile")
             self.assertTrue(set(unwanted).isdisjoint(archive.namelist()))
             self.assertIn(candidate, archive.namelist())
             for name in ("README.md", "callbacks.md", "timing.md", "timing/target_campaign.py",
@@ -137,6 +152,7 @@ class PackagingTests(unittest.TestCase):
         (target / "release").mkdir(parents=True)
         binary = target / "release" / runtime.AGENT
         binary.write_bytes(b"fixture")
+        binary.with_name("libroskva_profile.so").write_bytes(b"linux profile")
         binary.chmod(0o755)
         env = {**os.environ, "CARGO_TARGET_DIR": str(target), "SOURCE_DATE_EPOCH": "1700000000"}
         builds = []
@@ -177,7 +193,7 @@ class PackagingTests(unittest.TestCase):
                        cwd=root, env={}, check=True)
         hashes = json.loads((root / "installed/manifest.json").read_bytes())["sha256"]
         self.assertEqual(hashes, self.manifest["sha256"])
-        self.assertEqual(set(hashes), {*inventory.RUNTIME_PATHS, runtime.AGENT, "GETTING_STARTED.html"})
+        self.assertEqual(set(hashes), {*inventory.RUNTIME_PATHS, runtime.AGENT, self.library.name, "GETTING_STARTED.html"})
         (root / "launch/profiles/local.json").write_text("{}")
         with self.assertRaisesRegex(ValueError, "profiles"):
             inventory.runtime_sources(root)
@@ -250,6 +266,28 @@ class PackagingTests(unittest.TestCase):
             runtime.validate_binary(self.agent, "linux", "amd64")
         run.assert_not_called()
 
+    def test_profile_library_required_and_covered_by_archive_checks(self):
+        self.library.unlink()
+        expected = f"expected ordinary file for {self.library.name}"
+        with self.assertRaisesRegex(ValueError, expected):
+            runtime.stage(self.directory / "incomplete", self.agent, {})
+        self.library.symlink_to(self.agent.name)
+        with self.assertRaisesRegex(ValueError, expected):
+            runtime.stage(self.directory / "linked", self.agent, {})
+        (self.folder / self.library.name).write_bytes(b"altered library")
+        with self.assertRaisesRegex(ValueError, "digest"):
+            runtime.archive(self.folder, self.directory / "tampered.zip", self.manifest, 1700000000)
+
+    def test_mismatched_profile_abi_fails_before_native_packaging(self):
+        self.agent.write_bytes(b"\x7fELF\x02\x01" + bytes(12) + b"\x3e\x00")
+        library = self.agent.with_name("libroskva_profile.so")
+        library.write_bytes(b"linux profile")
+        with patch("subprocess.check_output", side_effect=[runtime.version(), "roskva-agent serve"]), \
+                patch("subprocess.run", side_effect=subprocess.CalledProcessError(1, "profile ABI")) as loader, \
+                self.assertRaises(subprocess.CalledProcessError):
+            runtime.validate_binary(self.agent, "linux", "amd64")
+        self.assertEqual(loader.call_args.args[0][-1], library.resolve())
+
     def test_only_complete_matching_native_packages_pass_comparison(self):
         first, second = self.directory / "first", self.directory / "second"
         version = runtime.version()
@@ -281,6 +319,7 @@ class PackagingTests(unittest.TestCase):
         for invocation in run.call_args_list:
             self.assertEqual(invocation.args[:5], ("docker", "run", "--rm", "--network", "none"))
             self.assertIn(release.IMAGES["ros"], invocation.args)
+            self.assertIn("qualification/profile_abi.py", invocation.args[-1])
         install = run.call_args_list[-1].args
         self.assertIn(f"{deb}:/tmp/agent.deb:ro", install)
         # The first CLI execution can generate bytecode inside the installed tree.
