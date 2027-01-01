@@ -11,3 +11,16 @@ Filename: pool/main/ros-lyrical-roskva-agent_0.1.0~rc.3-1_amd64.deb
 Size: 1803236
 SHA256: 4661c2d60d523845880750a4a9e2be488398f3a76f6d5da544c2a0dfbf213870
 
+Package: ros-lyrical-roskva-agent
+Version: 0.1.0~rc.4-1
+Architecture: amd64
+Maintainer: M. Amin Safavi <39574137+MAminSFV@users.noreply.github.com>
+Section: utils
+Priority: optional
+Depends: libc6 (>= 2.43), libgcc-s1, python3, ros-lyrical-rclpy, ros-lyrical-ros2launch
+Description: Local ROS 2 graph observation and opt-in Python callback tracing
+ Exports metrics, logs and traces to an OTLP HTTP collector.
+Filename: pool/main/ros-lyrical-roskva-agent_0.1.0~rc.4-1_amd64.deb
+Size: 2012474
+SHA256: cfcac35e12a2adafca8e354e8467618292bc8a31ebfee268fe55b60527435a3e
+

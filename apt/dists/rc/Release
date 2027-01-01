@@ -2,13 +2,13 @@ Origin: Roskva
 Label: Roskva
 Suite: rc
 Codename: rc
-Date: Wed, 30 Dec 2026 15:23:37 GMT
-Valid-Until: Fri, 29 Jan 2027 15:23:37 GMT
+Date: Fri, 01 Jan 2027 07:59:19 GMT
+Valid-Until: Sun, 31 Jan 2027 07:59:19 GMT
 Architectures: amd64 arm64
 Components: main
 Acquire-By-Hash: yes
 SHA256:
- 91d5d212e42f6e24a29a22957b4e8f79e29baa109e7cb4fef33c8941335fe591 565 main/binary-amd64/Packages
- 729d72a5a113e0994f9a31b6fb005f3c4ea8fff617da8bafbfdfbc4d12fe78eb 411 main/binary-amd64/Packages.gz
- d53f9c5380d7b4cd098a52a451c599909c0a1e2908dcca7f6542a55ac3d09fc6 565 main/binary-arm64/Packages
- e317e58134e3760cc411ffadebe53b0b7988a719b51fe42468c0f2c4305bb825 409 main/binary-arm64/Packages.gz
+ bbf5988af41dc1da66076d17c54ae5d863bb2913591ca5eb028e8fb142c7dde8 1130 main/binary-amd64/Packages
+ a5b659736bedf5d8292f660c6d65a42b84e2678b8e6a28d7dcac83e60106398a 480 main/binary-amd64/Packages.gz
+ d2f9db8d5c7c5e54e11f0f26991f6953b2a5758b5829ad4fac6d8505bf7c8d06 1130 main/binary-arm64/Packages
+ 71733fc697bc681c60685752bab7efa4ab558bc926c282592bd1ab4731711486 481 main/binary-arm64/Packages.gz

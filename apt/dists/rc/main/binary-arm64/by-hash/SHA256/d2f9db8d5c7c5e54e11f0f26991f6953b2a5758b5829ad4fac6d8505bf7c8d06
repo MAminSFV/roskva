@@ -1,0 +1,26 @@
+Package: ros-lyrical-roskva-agent
+Version: 0.1.0~rc.3-1
+Architecture: arm64
+Maintainer: M. Amin Safavi <39574137+MAminSFV@users.noreply.github.com>
+Section: utils
+Priority: optional
+Depends: libc6 (>= 2.43), libgcc-s1, python3, ros-lyrical-rclpy, ros-lyrical-ros2launch
+Description: Local ROS 2 graph observation and opt-in Python callback tracing
+ Exports metrics, logs and traces to an OTLP HTTP collector.
+Filename: pool/main/ros-lyrical-roskva-agent_0.1.0~rc.3-1_arm64.deb
+Size: 1755266
+SHA256: 48e9fa6b510bddd73a9746eb1186bf6915f20830f7c7bc8bc84fc82ea273d03d
+
+Package: ros-lyrical-roskva-agent
+Version: 0.1.0~rc.4-1
+Architecture: arm64
+Maintainer: M. Amin Safavi <39574137+MAminSFV@users.noreply.github.com>
+Section: utils
+Priority: optional
+Depends: libc6 (>= 2.43), libgcc-s1, python3, ros-lyrical-rclpy, ros-lyrical-ros2launch
+Description: Local ROS 2 graph observation and opt-in Python callback tracing
+ Exports metrics, logs and traces to an OTLP HTTP collector.
+Filename: pool/main/ros-lyrical-roskva-agent_0.1.0~rc.4-1_arm64.deb
+Size: 1957948
+SHA256: eda47d545098b7f37bae96053f6693c6a803ac38b3c77d906a2e59c0184ee56c
+
