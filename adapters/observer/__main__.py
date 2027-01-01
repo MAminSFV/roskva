@@ -11,11 +11,13 @@ import sys
 import time
 import uuid
 
-from .core import TopicStream, graph_snapshot, log_record, selections, service_record
+from .core import TopicStream, graph_inventory, graph_snapshot, log_record, selections, service_record
 
 
 def parse_options(args):
-    parser = argparse.ArgumentParser(description="Observe a ROS domain and send metadata to the local agent")
+    parser = argparse.ArgumentParser(description="Observe a ROS domain and send metadata to the local agent",
+                                     allow_abbrev=False)
+    parser.add_argument("--profile-stdin", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--topic", action="append", default=[], metavar="/NAME[=PKG/msg/TYPE]")
     parser.add_argument("--service", action="append", default=[], metavar="/NAME[=PKG/srv/TYPE]")
     parser.add_argument("--unix-service", action="append", default=[], metavar="/NAME",
@@ -34,6 +36,8 @@ def parse_options(args):
     parser.add_argument("--interval", type=float, default=3.0, metavar="SECONDS",
                         help="graph reconciliation interval from 0.1 to 20 seconds")
     options = parser.parse_args(args)
+    if options.profile_stdin and options.topic:
+        parser.error("cannot combine an observation profile with --topic")
     try:
         options.topic = selections(options.topic, "msg")
         options.service = selections(options.service, "srv")
@@ -82,8 +86,14 @@ def resolve_selections(node, options):
     return resolved, requests
 
 
+class ReaderRemovalError(RuntimeError):
+    """An obsolete reader cannot safely coexist with its replacement."""
+
+
 class Observer:
-    def __init__(self, node, sender, options, enclave_files=None):
+    profile = None
+
+    def __init__(self, node, sender, options, enclave_files=None, profile=None):
         from rcl_interfaces.msg import Log
         from rclpy.clock import Clock, ClockType
         from rclpy.utilities import get_rmw_implementation_identifier
@@ -93,6 +103,13 @@ class Observer:
         self.sender = sender
         options, self.requests = resolve_selections(node, options)
         self.options = options
+        self.profile = profile
+        self._admission = None
+        self.enclave_files = enclave_files
+        if profile is not None:
+            options.no_logs = options.no_logs or not profile.logs
+            if not options.no_logs and node.resolve_topic_name("/rosout") != "/rosout":
+                raise ValueError("profile requires an unremapped /rosout reader")
         self.remaps = {node.resolve_topic_name(request): request for request in self.requests.values()}
         if not options.no_logs:
             self.remaps[node.resolve_topic_name("/rosout")] = "/rosout"
@@ -110,37 +127,98 @@ class Observer:
             reliability=(ReliabilityPolicy.RELIABLE if options.topic_qos == "reliable"
                          else ReliabilityPolicy.BEST_EFFORT),
         )
-        rmw = get_rmw_implementation_identifier()
+        self.rmw = get_rmw_implementation_identifier()
         self.denied = set()
         self.security_enforced = os.getenv("ROS_SECURITY_ENABLE") == "true" and os.getenv("ROS_SECURITY_STRATEGY") == "Enforce"
-        if self.security_enforced:
-            from .secure_readers import reader_denials
+        targets = dict(self.requests)
+        if not options.no_logs:
+            targets["rosout", "/rosout"] = "/rosout"
+        self._check_security(targets)
 
-            targets = [] if options.no_logs else [("rosout", "/rosout", "/rosout")]
-            targets.extend((kind, name, request) for (kind, name), request in self.requests.items())
-            # Resolve using the same node and ROS remaps as create_subscription.
-            resolved = {}
-            for kind, name, requested in targets:
-                try:
-                    resolved[kind, name] = node.resolve_topic_name(requested)
-                except (RuntimeError, ValueError):
-                    continue  # Regular binding handles this request.
-            denied, profile = reader_denials(node, rmw, enclave_files, resolved.values())
-            print(json.dumps({"event": "observer_security", "reader_prefilter": profile}), file=sys.stderr, flush=True)
-            for (kind, name), mapped in resolved.items():
-                if mapped in denied:
-                    self.denied.add((kind, name))
-                    self.health(f"{kind} {name}", kind + "_policy_denied", display=kind)
+        initial = None
+        if profile is not None:
+            # Allow discovery to settle before admission. Never bind a data or
+            # log reader until the entire first snapshot fits the budget.
+            time.sleep(min(1.0, options.interval))
+            initial = self._live_graph()
+            if initial[0] is None:
+                from roskva_cli.profiles import ProfileError
+                raise ProfileError("Initial graph unavailable or over budget. Check preview --config FILE.")
         self.logs = None
         if not options.no_logs and ("rosout", "/rosout") not in self.denied:
             self.logs = node.create_subscription(Log, "/rosout", self.log, self.event_qos)
         self.timer = node.create_timer(options.interval, self.refresh, clock=Clock(clock_type=ClockType.STEADY_TIME))
         print(json.dumps({"event": "observer_config", "domain_id": node.context.get_domain_id(),
-                          "rmw": rmw, "topic_qos": options.topic_qos,
+                          "rmw": self.rmw, "topic_qos": options.topic_qos,
                           "selected_topics": len(options.topic), "selected_services": len(options.service),
                           "log_clock": options.log_clock, "rosout": self.logs is not None,
                           "interval_s": options.interval}), file=sys.stderr, flush=True)
-        self.refresh()
+        if initial is None:
+            self.refresh()
+        else:
+            self._refresh_readers(*initial)
+
+    def _check_security(self, targets):
+        if not self.security_enforced or not targets:
+            return
+        from .secure_readers import reader_denials
+
+        resolved = {}
+        for key, requested in targets.items():
+            try:
+                resolved[key] = self.node.resolve_topic_name(requested)
+            except (RuntimeError, ValueError):
+                continue  # Normal binding still requires DDS authorization.
+        denied, policy = reader_denials(self.node, self.rmw, self.enclave_files, resolved.values())
+        print(json.dumps({"event": "observer_security", "reader_prefilter": policy}), file=sys.stderr, flush=True)
+        for key, mapped in resolved.items():
+            if mapped in denied:
+                self.denied.add(key)
+                kind, name = key
+                self.health(f"{kind} {name}", kind + "_policy_denied", display=kind)
+
+    def _live_graph(self):
+        try:
+            snapshot, graph = graph_inventory(self.node, self.remaps)
+        except (RuntimeError, ValueError, NotImplementedError):
+            snapshot, graph = None, None
+        plan = self.profile.update(graph if snapshot is not None else None)
+        presence = plan["presence"]
+        if "topics" not in plan:
+            return None, None, presence
+        topics = plan["topics"]
+        # Remove before adding. Refuse to keep collecting if retirement fails.
+        for name in self.streams.keys() - topics.keys():
+            key = "topic", name
+            self._unbind(key)
+            del self.streams[name]
+            del self.requests[key]
+            self.denied.discard(key)
+            self.state.pop("topic " + name, None)
+        added = {}
+        for name in topics.keys() - self.streams.keys():
+            key = "topic", name
+            self.streams[name] = TopicStream(name)
+            self.requests[key] = name
+            # Profile entries are already resolved names. Never apply a
+            # second remap that would escape the namespace or an exclusion.
+            if self.node.resolve_topic_name(name) != name:
+                self.denied.add(key)
+                self.health("topic " + name, "topic_remap_blocked", display="topic")
+            else:
+                added[key] = name
+        self._check_security(added)
+        self.options.topic = dict.fromkeys(topics)
+        deferred = plan["deferred"]
+        deferred_nodes = presence["deferred_nodes"]
+        admission = len(topics), deferred, len(presence["nodes"]), deferred_nodes
+        if admission != self._admission:
+            self._admission = admission
+            print(json.dumps({"event": "profile_admission", "selected": len(topics), "deferred": deferred,
+                              "nodes": len(presence["nodes"]), "deferred_nodes": deferred_nodes}),
+                  file=sys.stderr, flush=True)
+            self.health("profile", "profile_deferred" if deferred or deferred_nodes else "profile_available")
+        return snapshot, topics, presence
 
     def health(self, stream, status, display=None):
         if self.state.get(stream) == status:
@@ -151,10 +229,16 @@ class Observer:
         self.sender.emit({"type": "health", "reason": status, "count": 1})
 
     def log(self, msg):
-        self.sender.emit(log_record(msg, self.options.log_clock))
+        if self.profile is None or self.profile.allows(msg):
+            self.sender.emit(log_record(msg, self.options.log_clock))
 
-    def receive(self, name, _serialized):
-        self.sender.emit(self.streams[name].observation())
+    def receive(self, stream, _serialized):
+        # A queued callback can outlive its subscription during rebinding.
+        if self.streams.get(stream.name) is stream:
+            record = stream.observation()
+            if self.profile is not None:
+                record["receipt_unix_ns"] = time.time_ns()
+            self.sender.emit(record)
 
     def service(self, name, event):
         # Reading info alone prevents accidental export of a request or response body.
@@ -176,6 +260,24 @@ class Observer:
                           "matched_publishers": count, "observed_unix_ns": time.time_ns()}),
               file=sys.stderr, flush=True)
 
+    def _unbind(self, key):
+        current = self.active.get(key)
+        if not current:
+            return
+        kind, name = key
+        try:
+            removed = self.node.destroy_subscription(current[1])
+        except Exception:
+            raise ReaderRemovalError("reader removal failed") from None
+        if removed is False:
+            raise ReaderRemovalError("reader removal failed")
+        del self.active[key]
+        if kind == "topic":
+            self.streams[name] = TopicStream(name)
+        else:
+            self.seen_clients.discard(name)
+            self.service_matches.pop(name, None)
+
     def bind(self, kind, name, interface):
         from rosidl_runtime_py.utilities import get_message, get_service
 
@@ -183,19 +285,12 @@ class Observer:
         current = self.active.get(key)
         if current and current[0] == interface:
             return current[1]
-        if current:
-            self.node.destroy_subscription(current[1])
-            del self.active[key]
-            if kind == "topic":
-                self.streams[name].last_ns = None
-            else:
-                self.seen_clients.discard(name)
-                self.service_matches.pop(name, None)
+        self._unbind(key)
         if not interface:
             return None
         if kind == "topic":
             subscription = self.node.create_subscription(
-                get_message(interface), self.requests[key], functools.partial(self.receive, name),
+                get_message(interface), self.requests[key], functools.partial(self.receive, self.streams[name]),
                 self.topic_qos, raw=True)
         else:
             subscription = self.node.create_subscription(
@@ -208,15 +303,22 @@ class Observer:
         return graph_snapshot(self.node, self.streams, self.remaps)
 
     def refresh(self):
+        if self.profile is not None:
+            self.profile.flush(self.sender)
+            return self._refresh_readers(*self._live_graph())
         try:
             snapshot, topic_writers = self.visible_graph()
-            if snapshot is not None:
-                self.sender.emit(snapshot)
-            self.health("graph", "graph_available" if snapshot else "graph_unavailable")
         except Exception:
             # Some middleware and security profiles expose only partial graph APIs.
-            topic_writers = None
-            self.health("graph", "graph_unavailable")
+            snapshot, topic_writers = None, None
+        self._refresh_readers(snapshot, topic_writers)
+
+    def _refresh_readers(self, snapshot, topic_writers, presence=None):
+        if presence is not None:
+            self.sender.emit(self.profile.poll_record(presence, snapshot is not None, self.logs is not None))
+        if snapshot is not None:
+            self.sender.emit(snapshot)
+        self.health("graph", "graph_available" if snapshot else "graph_unavailable")
 
         services = {}
         if self.options.service:
@@ -265,6 +367,8 @@ class Observer:
                                     else "service_no_client_evidence")
                     else:
                         self.health(stream_label, "service_type_unavailable")
+                except ReaderRemovalError:
+                    raise
                 except Exception:
                     # Do not expose exception text, which may contain message or path data.
                     self.health(stream_label, kind + "_unavailable", display=kind)
@@ -290,9 +394,20 @@ def main():
     from adapters.shared.roskva_wire import Sender
 
     options = parse_options(remove_ros_args(sys.argv)[1:])
+    profile = None
+    if options.profile_stdin:
+        from .profile import ProfileSession
+        from roskva_cli.profiles import MAX_PROFILE
+        try:
+            profile = ProfileSession(sys.stdin.buffer.read(MAX_PROFILE + 1), options.interval)
+        except RuntimeError as exc:
+            print(f"roskva: {exc}", file=sys.stderr)
+            return 2
     try:
         sender = Sender()
     except ValueError as error:
+        if profile is not None:
+            profile.close()
         print(f"ROS 2 observer transport configuration: {error}", file=sys.stderr)
         return 2
     try:
@@ -304,7 +419,7 @@ def main():
                         enable_rosout=False, start_parameter_services=False)
             try:
                 try:
-                    Observer(node, sender, options, enclave_files)
+                    Observer(node, sender, options, enclave_files, profile)
                 except ValueError:
                     print("Cannot configure observer readers. Check ROS selections, remaps "
                           "and service event suffixes.", file=sys.stderr)
@@ -319,7 +434,17 @@ def main():
                     raise
             finally:
                 node.destroy_node()
+    except RuntimeError as exc:
+        if profile is None:
+            raise
+        from roskva_cli.profiles import ProfileError
+        detail = str(exc) if isinstance(exc, ProfileError) else "Live profile reader failed. Stopping collection."
+        print(f"roskva: {detail}", file=sys.stderr)
+        return 2
     finally:
+        if profile is not None:
+            profile.flush(sender)
+            profile.close()
         sender.close()
     return 0
 

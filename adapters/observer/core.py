@@ -12,12 +12,25 @@ _NAME = re.compile(r"/(?:[A-Za-z_][A-Za-z_0-9]*/)*[A-Za-z_][A-Za-z_0-9]*")
 
 def graph_snapshot(node, selected_topics=(), remaps=None):
     """Count other participants and resolve writer types only for selected topics."""
+    counts, writers, _ = _graph(node, selected_topics, remaps)
+    return counts, writers
+
+
+def graph_inventory(node, remaps=None):
+    """Collect names and writer types locally, never in the exported graph record."""
+    counts, writers, entries = _graph(node, None, remaps)
+    names = [f"{ns.rstrip('/')}/{name}" for name, ns in entries]
+    return counts, {"nodes": names, "topics": writers}
+
+
+def _graph(node, selected_topics, remaps):
     own = node.get_name(), node.get_namespace()
     entries = list(map(tuple, node.get_node_names_and_namespaces()))
     if entries.count(own) > 1:
         # Endpoints expose the same name/namespace for both nodes; ownership is ambiguous.
         raise ValueError("observer node identity collides with another node")
-    nodes = sum(entry != own for entry in entries)
+    if own in entries:
+        entries.remove(own)
     writer_types = {}
     writers = readers = 0
     complete = True
@@ -34,12 +47,17 @@ def graph_snapshot(node, selected_topics=(), remaps=None):
                 continue
         pub_info = node.get_publishers_info_by_topic(query)
         sub_info = node.get_subscriptions_info_by_topic(query)
-        writers += sum((ep.node_name, ep.node_namespace) != own for ep in pub_info)
-        readers += sum((ep.node_name, ep.node_namespace) != own for ep in sub_info)
-        if topic in selected_topics:
-            writer_types[topic] = [ep.topic_type for ep in pub_info]
-    snapshot = {"type": "graph", "nodes": nodes, "publishers": writers, "subscriptions": readers}
-    return snapshot if complete else None, writer_types
+        other_writers = [ep for ep in pub_info if (ep.node_name, ep.node_namespace) != own]
+        other_readers = sum((ep.node_name, ep.node_namespace) != own for ep in sub_info)
+        writers += len(other_writers)
+        readers += other_readers
+        # A preview participant can be the sole publisher on /parameter_events.
+        if selected_topics is None and not (other_writers or other_readers):
+            continue
+        if selected_topics is None or topic in selected_topics:
+            writer_types[topic] = [ep.topic_type for ep in other_writers]
+    snapshot = {"type": "graph", "nodes": len(entries), "publishers": writers, "subscriptions": readers}
+    return snapshot if complete else None, writer_types, entries
 
 
 def selections(values, kind):

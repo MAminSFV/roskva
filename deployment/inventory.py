@@ -4,22 +4,36 @@
 import hashlib
 import json
 import os
+import platform
 from pathlib import Path
 import shutil
 from zipfile import ZipFile
 
 AGENT = "roskva-agent"
 EXECUTABLES = {AGENT, "roskva"}
+PROFILE_LIBRARIES = {
+    "linux": "libroskva_profile.so",
+    "darwin": "libroskva_profile.dylib",
+    "windows": "roskva_profile.dll",
+}
+
+
+def profile_library(system=None):
+    """Use the archive target when cross-packaging, the local OS for native builds."""
+    return PROFILE_LIBRARIES[system or platform.system().lower()]
+
+
 # Add installed modules here. Both release source archives and qualification kits use these paths.
 LICENSE_FILES = ("NOTICE", "LICENSE", "THIRD_PARTY_NOTICES.txt")
 RUNTIME = (
     *LICENSE_FILES,
     "roskva", "GETTING_STARTED.md",
     "roskva_cli/__init__.py", "roskva_cli/main.py", "roskva_cli/environment.py",
-    "roskva_cli/diagnostics.py", "roskva_cli/launch.py", "roskva_cli/supervision.py",
+    "roskva_cli/diagnostics.py", "roskva_cli/launch.py", "roskva_cli/supervision.py", "roskva_cli/profiles.py",
     "roskva_cli/dashboard.py", "roskva_cli/export.py", "roskva_cli/guide.py",
     "adapters/__init__.py", "adapters/observer/__init__.py", "adapters/observer/__main__.py",
     "adapters/observer/core.py", "adapters/observer/secure_readers.py", "adapters/observer/preview.py",
+    "adapters/observer/profile.py",
     "adapters/shared/__init__.py", "adapters/shared/roskva_wire.py", "adapters/shared/export_probe.py",
     "adapters/rclpy/__init__.py", "adapters/rclpy/launcher.py", "adapters/rclpy/provider.py",
     "observer/preview.py", "shared_io/export_probe.py",
@@ -33,6 +47,11 @@ DASHBOARD = (
     "grafana/dashboards/ros2.json", "grafana/provisioning/dashboards/ros2.yaml",
     "grafana/provisioning/datasources/ros2.yaml", "grafana/provisioning/alerting/ros2.yaml",
 )
+# Only the compiled dashboard ships to operators. Include the compiler in
+# release source archives so the build can reject stale generated JSON.
+DASHBOARD_SOURCES = tuple(f"examples/grafana/{module}.rs" for module in (
+    "main", "nodes", "panels", "queries", "signals", "variables",
+))
 PROFILES = (
     "launch/profiles/linux-aarch64-rclpy-10.0.11-cyclonedds-robostack-py31410.json",
     "launch/profiles/linux-aarch64-rclpy-10.0.11-cyclonedds.json",
@@ -48,9 +67,9 @@ PROFILES = (
 RUNTIME_PATHS = {name: name for name in (*RUNTIME, *PROFILES)}
 RUNTIME_PATHS.update({"dashboard/" + name: "deployment/" + name for name in DASHBOARD})
 RELEASE_INPUTS = (
-    *RUNTIME_PATHS.values(), "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "src",
+    *RUNTIME_PATHS.values(), *DASHBOARD_SOURCES, "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "src",
     "deployment/inventory.py", "deployment/runtime.py", "deployment/versions.py", "deployment/webdocs.py", "deployment/webdocs.html",
-    "qualification/recovery_smoke.py", "qualification/export_smoke.py",
+    "qualification/recovery_smoke.py", "qualification/export_smoke.py", "qualification/profile_abi.py",
 )
 SIGNAL_TESTS = {
     name.replace("qualification/", "verification/"): name for name in ("qualification/clock/qualify.py", "qualification/clock/scenario.py",
@@ -122,6 +141,7 @@ SOURCE_SUFFIXES = {
 }
 SOURCE_NAMES = {"Dockerfile", "CMakeLists.txt", "package.xml", "LICENSE.rclcpp", "NOTICE.rclcpp", "layer.conf", "pixi.lock", "pixi.toml"}
 QUALIFICATION_FILES = (
+    "docs/proposals/navigation.yaml", "docs/observation-profiles.md", "docs/proposals/observation-profiles.md",
     "README.md", "CONTRIBUTING.md", "justfile", "tests/coverage-requirements.txt", "protocol/README.md", "protocol/v1.ndjson",
     "protocol/v1-invalid.ndjson", "verification/package.py", "qualification/test-requirements.txt",
     "docs/acceptance-tests.md", "docs/architecture.md", "docs/design.md", "docs/package-ownership.md",

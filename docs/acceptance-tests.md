@@ -35,6 +35,10 @@ For the strict tests, the wheel scenario is a workload specification. The Python
 
 ## Operator and telemetry scenarios
 
+Before removing the installed Debian package in Linux acceptance, require [discovery P01–P07](observation-profiles.md#acceptance-gates), [live collection L01–L08](observation-profiles.md#live-acceptance) and [node presence N01–N09](observation-profiles.md#presence-acceptance). The live trial checks reader lifetimes, a constant-size graph during planner loss and recovery, authenticated status and decoded OTLP under both log policies. Preserve the telemetry scenarios below.
+
+For profile dashboards, require [G01–G07](observation-profiles.md#dashboard-acceptance). Retain the [offline and provisioned query results](../qualification/README.md#profile-dashboard) and a visual record of the planner investigation. Apply [Q01–Q09](observation-profiles.md#rehearsal-acceptance) to the exact packages on both Linux architectures, including live ROS through Grafana and the unprofiled Nav2 pilot. A replay alone cannot qualify a live ROS installation.
+
 | ID | Arrange and exercise | Observable pass condition |
 |---|---|---|
 | V1 | Start prebuilt talker/listener first. Attach observation while numbered ticks continue, then detach. Test the scope and RMW of the profile under qualification. | The existing processes and hashes persist, ticks continue, the scoped graph appears by the convergence deadline, and detaching ends observation. Record the actual install steps and dependencies. |

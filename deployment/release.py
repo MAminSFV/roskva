@@ -12,7 +12,7 @@ import tempfile
 import tomllib
 from zipfile import ZipFile
 
-from inventory import RELEASE_INPUTS as INPUTS
+from inventory import RELEASE_INPUTS as INPUTS, profile_library
 from runtime import ROOT, AGENT, PACKAGE, architecture, digest
 from versions import debian_version, version
 
@@ -54,7 +54,8 @@ def build(work, revision, epoch):
         "-e", "CARGO_HOME=/tmp/cargo", "-e", "CARGO_TARGET_DIR=/tmp/target",
         IMAGES["builder"], "sh", "-ec",
         "rustc -Vv > /out/rustc.txt; cargo build --locked --release -j2; "
-        "cp /tmp/target/release/roskva-agent /out/")
+        "cargo run --locked --release -j2 --example grafana -- --check; "
+        f"cp /tmp/target/release/{AGENT} /tmp/target/release/{profile_library('linux')} /out/")
     rustc = (work / "rustc.txt").read_text()
     if not rustc.startswith(f"rustc {channel} "):
         raise SystemExit("release builder differs from rust-toolchain.toml")
@@ -90,6 +91,7 @@ def smoke(work, products, arch):
     run("docker", "run", "--rm", "--network", "none", "-v", f"{folder}:/runtime:ro",
         "-v", f"{source}:/src:ro", IMAGES["ros"], "bash", "-ec",
         "/runtime/roskva guide > /dev/null && /runtime/roskva doctor --strict --launch && "
+        "python3 -I -B /src/qualification/profile_abi.py /runtime && "
         "python3 /src/qualification/recovery_smoke.py --agent /runtime/roskva-agent")
     # Install the exact package for distribution in a fresh, offline ROS environment.
     deb, = products.glob("*.deb")
@@ -100,6 +102,7 @@ def smoke(work, products, arch):
         f'test "$(dpkg-query -W -f=\'${{Version}}\' {PACKAGE})" = "{debian_version(version())}"; '
         "test -s /usr/share/doc/ros-lyrical-roskva-agent/copyright; "
         "diff -r /runtime /usr/lib/roskva; "
+        "python3 -I -B /src/qualification/profile_abi.py /usr/lib/roskva; "
         f'test "$(roskva --version)" = "{version()}"; '
         "roskva doctor --strict --launch; "
         "roskva guide > /dev/null; roskva preview --seconds 1; "

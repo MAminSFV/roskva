@@ -31,9 +31,10 @@ def block(value):
         return f"<h2>{inline(value[4:])}</h2>"
     if value.startswith("```"):
         lang, *lines, end = value.splitlines()
-        if end != "```" or lang not in ("```bash", "```text"):
+        titles = {"```bash": "Bash", "```text": "Example output", "```yaml": "YAML"}
+        if end != "```" or lang not in titles:
             raise ValueError("unsupported guide code block")
-        title = "Bash" if lang == "```bash" else "Example output"
+        title = titles[lang]
         content = escape("\n".join(lines), quote=False)
         return (f'<div class="snippet"><div class="bar"><span>{title}</span></div>'
                 f'<pre tabindex="0"><code>{content}</code></pre></div>')

@@ -5,10 +5,22 @@ import sys
 import time
 import uuid
 
-from .core import graph_snapshot
+from .core import graph_inventory, graph_snapshot
 
 
-def main(seconds):
+def _render(counts, inventory, report):
+    print(f"Nodes {counts['nodes']} · Publishers {counts['publishers']} · "
+          f"Subscriptions {counts['subscriptions']}")
+    if report is not None:
+        report(inventory)
+    elif not counts["nodes"]:
+        print("No other nodes visible. Check ROS_DOMAIN_ID, middleware and discovery settings "
+              "in the same shell as your application. Try roskva preview --seconds 10.")
+    else:
+        print("Next, run roskva dashboard up for local Grafana or roskva test-export for an existing collector.")
+
+
+def main(seconds, report=None):
     try:
         import rclpy
         from rclpy.node import Node
@@ -25,14 +37,8 @@ def main(seconds):
             print(f"ROS domain {node.context.get_domain_id()} · {get_rmw_implementation_identifier()}")
             print(f"Discovering for {seconds}s · no log collection or OTLP export", flush=True)
             time.sleep(seconds)
-            counts, _ = graph_snapshot(node)
-            print(f"Nodes {counts['nodes']} · Publishers {counts['publishers']} · "
-                  f"Subscriptions {counts['subscriptions']}")
-            if not counts["nodes"]:
-                print("No other nodes visible. Check ROS_DOMAIN_ID, middleware and discovery settings "
-                      "in the same shell as your application. Try roskva preview --seconds 10.")
-            else:
-                print("Next, run roskva dashboard up for local Grafana or roskva test-export for an existing collector.")
+            counts, inventory = graph_snapshot(node) if report is None else graph_inventory(node)
+            _render(counts, inventory, report)
         finally:
             node.destroy_node()
     return 0

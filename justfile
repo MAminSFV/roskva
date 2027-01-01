@@ -9,7 +9,8 @@ default:
 build:
     # Keep Mach-O UUIDs stable across build directories without removing them.
     if [[ "$(uname -s)" == Darwin && "${CARGO_BUILD_TARGET:-native-apple-darwin}" == *-apple-darwin ]]; then \
-        cargo rustc --release --locked -- -C link-arg=-Wl,-reproducible,-oso_prefix,.; \
+        cargo rustc --bin roskva-agent --release --locked -- -C link-arg=-Wl,-reproducible,-oso_prefix,.; \
+        cargo rustc --lib --release --locked -- -C link-arg=-Wl,-reproducible,-oso_prefix,.; \
     else \
         cargo build --release --locked; \
     fi
@@ -22,12 +23,18 @@ test-deps:
 # Run the portable Rust and Python suites.
 test: test-deps
     cargo test --locked
+    cargo test --locked --example rehearsal
     .venv-verify/bin/python -c 'from opentelemetry.proto.collector.metrics.v1.metrics_service_pb2 import ExportMetricsServiceRequest'
     .venv-verify/bin/python -B tests/run_python.py
+
+# Rebuild the provisioned dashboard from its Rust source.
+dashboard-json:
+    cargo run --locked --example grafana -- --write
 
 # Check Rust, Python and shell sources without requiring ROS.
 lint:
     cargo fmt --check
+    cargo run --locked --example grafana -- --check
     cargo clippy --locked --all-targets -- -D warnings
     python3 -B tests/lint_sources.py
 
@@ -91,6 +98,21 @@ qualification-kit: build
 # Two clean builds, installation checks, runtime SBOM and SHA-256. Never pushes.
 release:
     python3 deployment/release.py
+
+# Build an isolated ROS 2 Lyrical witness with the stock Nav2 dependencies.
+rehearsal-image:
+    docker build --target rehearsal -t roskva-m5 qualification/docker
+
+# Exercise and score one native Linux package set. Output must be a new directory.
+[positional-arguments]
+rehearse packages output revision:
+    python3 -B qualification/run.py rehearsal "$1" "$2" --revision "$3"
+    cargo run --locked --example rehearsal -- --cpu "$(python3 -B -c 'from deployment.runtime import architecture; print(architecture())')" "$3" "$2" > "$2/score.json"
+
+# Compare both native reports against one exact revision.
+[positional-arguments]
+score-rehearsal revision amd64 arm64:
+    cargo run --locked --example rehearsal -- "$1" "$2" "$3"
 
 demo:
     ./examples/nav2/demo.sh

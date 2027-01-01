@@ -10,23 +10,32 @@ import sys
 
 from .dashboard import dashboard
 from .diagnostics import doctor
-from .environment import AGENT, LAUNCH, ROOT, producer_env
+from .environment import AGENT, LAUNCH, ROOT, preview_env, producer_env
 from .export import test_export
 from .guide import serve_docs
 from .launch import run_launch, supervise
+from .profiles import live_snapshot, validate
 
 
 def main(args):
     if args and args[0] == "observe":
         if "--help" in args or "-h" in args:
-            print("roskva observe [--local] [observer options]\n"
+            print("roskva observe [--local] [--config FILE] [observer options]\n"
+                  "  --config   use a live YAML profile instead of --topic, logs off unless enabled\n"
                   "  --local    send to the local dashboard stack and ignore exporter settings", flush=True)
             return subprocess.call([sys.executable, "-m", "observer", "--help"], cwd=ROOT)
-        options = args[1:]
-        if "--local" in options:
-            options.remove("--local")
-            return supervise(options, local=True)
-        return supervise(options)
+        parser = argparse.ArgumentParser(prog="roskva observe", allow_abbrev=False, add_help=False)
+        parser.add_argument("--config", action="append", type=Path)
+        parser.add_argument("--local", action="store_true")
+        opts, options = parser.parse_known_args(args[1:])
+        if "--profile-stdin" in options:
+            parser.error("use --config FILE to load a profile")
+        if opts.config:
+            if len(opts.config) != 1 or any(arg.partition("=")[0] == "--topic" for arg in options):
+                parser.error("use one --config FILE without --topic")
+            snapshot = live_snapshot(opts.config[0], no_logs="--no-logs" in options)
+            return supervise(options, local=opts.local, profile=snapshot)
+        return supervise(options, local=opts.local)
     if args and args[0] == "run":
         if "--" in args:
             index = args.index("--")
@@ -46,7 +55,15 @@ def main(args):
     check.add_argument("--strict", action="store_true", help="require a matching rclpy callback profile")
     check.add_argument("--launch", action="store_true", help="require ROS launch prefix support")
     check.add_argument("--companion", type=Path, help="check an unpacked Linux rclcpp companion")
-    preview = sub.add_parser("preview", help="show local graph counts once with no OTLP export")
+    config = sub.add_parser("config", help="check an observation profile offline")
+    validate_cmd = config.add_subparsers(required=True).add_parser("validate", help="validate profile YAML")
+    validate_cmd.add_argument("file", type=Path, metavar="FILE")
+    preview = sub.add_parser("preview", allow_abbrev=False,
+                             help="show local discovery and selection with no OTLP export")
+    group = preview.add_mutually_exclusive_group()
+    group.add_argument("--config", action="append", type=Path, metavar="FILE",
+                       help="preview one YAML observation profile against the discovered graph")
+    group.add_argument("--list", action="store_true", help="list visible node names and topic publishers")
     preview.add_argument("--seconds", type=int, default=3, metavar="N",
                          help="allow 1–60 seconds for ROS discovery (default 3)")
     stack = sub.add_parser("dashboard", help="manage and verify the local Grafana stack")
@@ -76,13 +93,19 @@ def main(args):
         return dashboard(opts.action)
     if opts.command == "test-export":
         return test_export(opts.metrics_only)
+    if opts.command == "config":
+        return validate(opts.file)
     if opts.command == "preview":
         if not 1 <= opts.seconds <= 60:
             parser.error("choose a discovery window of 1 to 60 seconds")
-        env = producer_env(os.environ)
-        env.pop("ROSKVA_TOKEN", None)
-        return subprocess.call([sys.executable, "-m", "observer.preview", str(opts.seconds)],
-                               cwd=ROOT, env=env)
+        if opts.config and len(opts.config) != 1:
+            parser.error("choose only one --config FILE")
+        command = [sys.executable, "-m", "observer.preview", str(opts.seconds)]
+        if opts.config:
+            command.append(str(opts.config[0].absolute()))
+        elif opts.list:
+            command.append("--list")
+        return subprocess.call(command, cwd=ROOT, env=preview_env(os.environ))
     if opts.command == "doctor":
         return doctor(opts.nav2, opts.strict, opts.launch, opts.companion)
     if not 0 <= opts.domain <= 230:

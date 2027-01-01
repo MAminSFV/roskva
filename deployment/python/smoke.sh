@@ -6,6 +6,7 @@ set -euo pipefail
 [[ $# == 1 ]] || { echo "Pass one native wheel" >&2; exit 2; }
 wheel=$(realpath "$1")
 versions=$(realpath "$(dirname "$0")/../versions.py")
+profile_check=$(realpath "$(dirname "$0")/../../qualification/profile_abi.py")
 version=$(python3 "$versions" cargo)
 python_version=$(python3 "$versions" python)
 tmp=$(mktemp -d)
@@ -40,6 +41,7 @@ for name, expected in manifest["sha256"].items():
         raise SystemExit(f"Installed content differs for {name}")
 PY
 [[ "$("$cli" --version)" == "$version" ]]
+env/bin/python -I -B "$profile_check" "$(env/bin/python -c 'import sysconfig; print(sysconfig.get_path("platlib"))')/roskva"
 "$cli" guide > /dev/null
 "$cli" doctor --strict --launch
 "$cli" preview --seconds 1

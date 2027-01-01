@@ -10,7 +10,7 @@ OTLP over HTTP. It does not discover ROS nodes on its own.
 Once the candidate is published, install it from crates.io.
 
 ```sh
-cargo install --locked --version 0.1.0-rc.3 roskva
+cargo install --locked --version 0.1.0-rc.4 roskva
 roskva-agent --help
 ```
 
@@ -22,6 +22,14 @@ from the crate directory.
 OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 roskva-agent replay < protocol/v1.ndjson
 ```
 
-Remove the agent with `cargo uninstall roskva`. For the `roskva` operator CLI,
-observer and launch adapters, use the [Python package](https://pypi.org/project/roskva/).
-It already includes its matching agent.
+Remove the agent with `cargo uninstall roskva`.
+
+Use the Roskva operator package for the Python CLI, observer and launch
+adapters. It includes the matching agent and the native profile library used
+to reconcile live readers and filter ROS logs. Installing the standalone
+binary alone provides the offline engine only for profile operations.
+
+For offline profile checks, run `roskva-agent profile validate < navigation.yaml`.
+This reads one v1 YAML document from stdin and returns JSON. The companion
+`profile preview` mode accepts a JSON object containing a YAML string and a
+discovery snapshot. Both exit before opening any telemetry connection.

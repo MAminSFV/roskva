@@ -5,3 +5,11 @@
 {"type":"callback","boundary":"invoke","runtime":"rclpy","kind":"timer","entity":"timer#1","process":"41-ab12","invocation":1,"duration_ns":20,"outcome":"ok"}
 {"type":"callback","boundary":"invoke","runtime":"rclpy","kind":"timer","entity":"timer#1","process":"41-ab12","invocation":"1","duration_ns":20,"timer":{"start_delay_ns":10,"period_ns":50},"outcome":"ok"}
 {"type":"health","reason":"producer_queue_full"}
+{"type":"topic","topic":"/lab/scan","count":0,"coverage":"full","receipt_unix_ns":123}
+{"type":"topic","topic":"/lab/scan","count":1,"coverage":"full","receipt_unix_ns":0}
+{"type":"profile_poll","observed_unix_ns":1700000000000000000,"interval_ns":99999999,"graph_available":true,"deferred_nodes":0,"logs_enabled":false,"log_min_severity":0,"nodes":[]}
+{"type":"profile_poll","observed_unix_ns":1700000000000000000,"interval_ns":3000000000,"graph_available":true,"deferred_nodes":0,"logs_enabled":true,"log_min_severity":0,"nodes":[]}
+{"type":"profile_poll","observed_unix_ns":1700000000000000000,"interval_ns":3000000000,"graph_available":true,"deferred_nodes":0,"logs_enabled":false,"log_min_severity":0,"nodes":[{"name":"/lab/map","state":"waiting","instances":0},{"name":"/lab/map","state":"waiting","instances":0}]}
+{"type":"profile_poll","observed_unix_ns":1700000000000000000,"interval_ns":3000000000,"graph_available":false,"deferred_nodes":0,"logs_enabled":false,"log_min_severity":0,"nodes":[{"name":"/lab/map","state":"missing","instances":0,"last_seen_unix_ns":1699999999000000000}]}
+{"type":"profile_poll","observed_unix_ns":1700000000000000000,"interval_ns":3000000000,"graph_available":true,"deferred_nodes":0,"logs_enabled":false,"log_min_severity":0,"nodes":[{"name":"/lab/map","state":"stale","instances":null}]}
+{"type":"profile_poll","observed_unix_ns":1700000000000000000,"interval_ns":3000000000,"graph_available":true,"deferred_nodes":0,"logs_enabled":false,"log_min_severity":0,"nodes":[{"name":"/lab/map","state":"waiting","instances":0,"rule":"*"}]}

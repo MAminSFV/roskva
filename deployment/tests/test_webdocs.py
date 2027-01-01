@@ -46,6 +46,8 @@ class DocumentationTests(unittest.TestCase):
         self.assertNotRegex(html, r'<(?:script|img|iframe)\b[^>]*\bsrc=')
         self.assertNotIn("{{ARTICLES}}", html)
         self.assertNotIn("<script>", webdocs.block("```bash\necho '<script>'\n```"))
+        self.assertIn("<span>YAML</span>", html)
+        self.assertIn("&lt;tag&gt;", webdocs.block("```yaml\nname: '<tag>'\n```"))
         self.assertNotIn("href=", webdocs.inline("[unsafe](javascript:alert)"))
 
     def test_packaged_server_exposes_only_the_guide(self):

@@ -113,7 +113,17 @@ jobs:
         with:
           arch: amd64
       - run: docker compose -f deployment/compose.yaml up -d
+      - run: bash deployment/ci-tool.sh promtool
+      - run: python3 qualification/lgtm/dashboard_promql.py
       - run: python3 deployment/check.py --agent target/release/roskva-agent
+      - name: Verify the provisioned observation profile dashboard
+        run: python3 qualification/lgtm/profile_dashboard.py --agent target/release/roskva-agent --out results/profile-dashboard.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          retention-days: 3
+          name: profile-dashboard
+          path: results/profile-dashboard.json
       - name: Verify Grafana alerts and negative controls
         run: python3 qualification/lgtm/alert_smoke.py --agent target/release/roskva-agent
       - name: Query the ROS wheel workload through Grafana
@@ -178,7 +188,17 @@ jobs:
           test "$(dpkg-query -W -f='${Version}' ros-lyrical-roskva-agent)" = "$(python3 deployment/versions.py debian)"
           test "$(roskva --version)" = "$(python3 deployment/versions.py cargo)"
           cmp target/release/roskva-agent /usr/bin/roskva-agent
+          cmp target/release/libroskva_profile.so /usr/lib/roskva/libroskva_profile.so
           (cd /tmp && roskva doctor --launch)
+          roskva config validate docs/proposals/navigation.yaml
+          {
+            uname -m
+            echo "ROS_DISTRO=$ROS_DISTRO"
+            sha256sum "$ROSKVA_ARTIFACT_DIR"/ros-lyrical-roskva-agent_*.deb
+            set -x
+            python3 qualification/profile_preview.py --domain "$ROS_DOMAIN_ID" --roskva /usr/bin/roskva
+            /tmp/roskva-test/bin/python qualification/profile_live.py --domain "$ROS_DOMAIN_ID" --roskva /usr/bin/roskva
+          } 2>&1 | tee "$ROSKVA_ARTIFACT_DIR/observation-profiles.log"
           apt-get remove -y ros-lyrical-roskva-agent
           test ! -e /usr/bin/roskva
       - name: Extract candidate and independent signal tests

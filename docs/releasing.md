@@ -30,19 +30,19 @@ Use Bash, Git, just, Python 3.11 or later with venv, and Rust through rustup. Th
 
 For a local reproducibility check, keep the toolchain, inputs and `SOURCE_DATE_EPOCH` identical. Build in two separate directories with `just build`. On macOS the recipe enables reproducible linking and removes the build directory prefix from debug map entries. This keeps the Mach-O UUID and signature stable across checkout locations. Compare the complete ZIPs, including their manifests. The release workflow independently checks the Linux packages.
 
-The operator ZIP, wheel and Debian package share one [runtime file list](../deployment/inventory.py). They contain the Rust agent, Python CLI, observer, runtime profiles, scoped launch adapters, guide, local dashboard configuration, image pins, delivery check and the built-in Nav2 pilot. The external Nav2 packages, wheel example, Docker images, prototype client-service shim and native C++ provider are separate. The installed `roskva dashboard up` command pulls the pinned [stack](dashboard.md) on first use. Use the matching source revision for [additional examples](dashboard.md#nav2-demo). Follow the [C++ qualification procedure](../qualification/callbacks.md#c-dispatch) to build the companion. CI-generated runtime fingerprints and coverage evidence remain in the qualification workflow.
+The operator ZIP, wheel and Debian package share one [runtime file list](../deployment/inventory.py). They contain the Rust agent, matching native profile library, Python CLI, observer, runtime profiles, scoped launch adapters, guide, local dashboard configuration, image pins, delivery check and the built-in Nav2 pilot. The external Nav2 packages, wheel example, Docker images, prototype client-service shim and native C++ provider are separate. The installed `roskva dashboard up` command pulls the pinned [stack](dashboard.md) on first use. Use the matching source revision for [additional examples](dashboard.md#nav2-demo). Follow the [C++ qualification procedure](../qualification/callbacks.md#c-dispatch) to build the companion. CI-generated runtime fingerprints and coverage evidence remain in the qualification workflow.
 
 The [web guide builder](../deployment/webdocs.py) renders `GETTING_STARTED.md` into a self-contained `GETTING_STARTED.html` for the work kit, portable ZIP and Debian package. Use blank lines between paragraphs, second-level headings for pages, third-level headings for subsections, simple tables and fenced Bash or text blocks. The manual uses no external assets. Update the [template](../deployment/webdocs.html) when adding a navigation group or a custom icon.
 
 ## Python and Cargo packages
 
-Use the wheel for the full operator experience and the crate for the standalone agent. Both derive their [package versions](package-ownership.md#candidate-versions) from [Cargo.toml](../Cargo.toml). For the candidate, the installed Python distribution reports `0.1.0rc3` while the CLI and runtime manifest report `0.1.0-rc.3`. The registry builds run locally and are independent of the GitHub release job.
+Use the wheel for the full operator experience and the crate for the standalone agent. Both derive their [package versions](package-ownership.md#candidate-versions) from [Cargo.toml](../Cargo.toml). For the candidate, the installed Python distribution reports `0.1.0rc4` while the CLI and runtime manifest report `0.1.0-rc.4`. The registry builds run locally and are independent of the GitHub release job.
 
 ### Python wheel
 
 Build once per native Linux CPU. The [wheel hook](../deployment/python/hatch_build.py) stages the same operator inventory as the ZIP and Debian installer under `roskva/`. This keeps internal modules out of the top-level Python import path. The only console command is `roskva`.
 
-Use Python 3.11 or newer with pip and venv. The build runs Cargo with the lockfile by default. For release work, use the approved agent built with the pinned Bookworm toolchain by setting `ROSKVA_AGENT_BINARY` to its absolute path. Verify its checksum against the release provenance first. The hook checks architecture and version. The [build script](../deployment/python/build.sh) requires manylinux 2.36 compatibility and refuses to patch the executable. Use only the audited wheels under `dist/python/`. Source distributions and editable installs are unsupported.
+Use Python 3.11 or newer with pip and venv. The build runs Cargo with the lockfile by default. For release work, use the approved agent and adjacent profile library built with the pinned Bookworm toolchain by setting `ROSKVA_AGENT_BINARY` to its absolute path. Verify its checksum against the release provenance first. The hook checks architecture and version. The [build script](../deployment/python/build.sh) requires manylinux 2.36 compatibility and refuses to patch the executable. Use only the audited wheels under `dist/python/`. Source distributions and editable installs are unsupported.
 
 ```sh
 just package-pypi
@@ -105,6 +105,8 @@ The release driver reads the exact Git commit and its timestamp. It exports the 
 The driver checks Python and ROS launch compatibility, agent restart and recovery against the extracted ZIP. In a fresh offline ROS container, it verifies the architecture, installs the exact Debian package, compares the installed runtime with the extracted ZIP, checks authenticated OTLP export and exercises removal. An SPDX JSON inventory covers the shared runtime and Rust lockfile. The provenance record includes the revision, Rust toolchain, input image digests and agent checksum. The inventory and signatures are outside the byte-for-byte comparison. Only a completed run replaces the previous output for that architecture. Copy results elsewhere before the next run if retaining evidence.
 
 Docker provides isolated build and test environments. The release contains native packages only. Operators need Docker Compose only if they choose to run the bundled local dashboard configuration.
+
+Follow the [native release rehearsal](../qualification/README.md#native-release-rehearsal) for both CPUs. The manual release workflow runs this on the verified package sets even with publication disabled. It retains synthetic JSON under separate `rehearsal-amd64` and `rehearsal-arm64` artifacts for three days and checks both together against the checkout revision. The promotion job consumes only the verified packages and requires the rehearsal and the existing full acceptance jobs to pass. A rehearsal score grants no publication or timing approval.
 
 ## Release policy
 
@@ -192,7 +194,7 @@ python3 deployment/qualification.py verify --products "$INPUTS" --output "$REVIE
 
 Before each public release, verify the [maintainer identity and notice bundle](package-ownership.md), confirm both runner types are available, and restrict access to version tags, release workflow changes and the GitHub `release` environment. Stable promotion also requires the independent reviewer public key. Keep that gate locked until a reviewer provides the key.
 
-For an explicitly authorized publication, select the existing tag matching the Cargo version, such as `v0.1.0-rc.3`. Use the [RC review inputs](#release-candidate-review) for candidates. For stable releases enable `publish`, supply `TIMING_RECEIPT` as `timing_receipt` and `TIMING_SIGNATURE` as `timing_signature`, and leave both RC inputs empty. All evidence inputs are public. The same run must pass both native builds and [full ROS acceptance](../.github/workflows/verify.yml) at the tag commit. This includes the [six Docker combinations](../.github/workflows/docker-dropin.yml), portable, live ROS, Grafana and AMD64 userland checks.
+For an explicitly authorized publication, select the existing tag matching the Cargo version, such as `v0.1.0-rc.4`. Use the [RC review inputs](#release-candidate-review) for candidates. For stable releases enable `publish`, supply `TIMING_RECEIPT` as `timing_receipt` and `TIMING_SIGNATURE` as `timing_signature`, and leave both RC inputs empty. All evidence inputs are public. The same run must pass both native builds and [full ROS acceptance](../.github/workflows/verify.yml) at the tag commit. This includes the [six Docker combinations](../.github/workflows/docker-dropin.yml), portable, live ROS, Grafana and AMD64 userland checks.
 
 Candidate drafts and releases are marked as prereleases and excluded from Latest. Stable tags keep the ordinary GitHub release behavior. The Debian asset uses the Debian version. ZIPs, provenance and review records use the Cargo version.
 
@@ -202,7 +204,7 @@ The release includes per-architecture runtime ZIPs, work kits, Debian packages, 
 
 ```bash
 repo=MAminSFV/roskva
-tag=v0.1.0-rc.3
+tag=v0.1.0-rc.4
 identity="https://github.com/$repo/.github/workflows/release.yml@refs/tags/$tag"
 issuer=https://token.actions.githubusercontent.com
 (

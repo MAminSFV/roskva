@@ -155,6 +155,33 @@ fn callback_histogram_preserves_submillisecond_resolution() {
 }
 
 #[test]
+fn local_status_reports_only_known_profile_counters() {
+    let mut state = Telemetry::new(1.0);
+    for reason in [
+        "profile_available",
+        "profile_deferred",
+        "profile_log_accepted",
+        "profile_log_filtered",
+        "profile_log_unclassified",
+        "profile_log_filtered.private",
+    ] {
+        state.health(reason, 1);
+    }
+    state.health("profile_log_filtered", 2);
+    assert_eq!(
+        state.local_health(),
+        serde_json::json!({
+            "metric_series_overflow": 0,
+            "profile_available": 1,
+            "profile_deferred": 1,
+            "profile_log_accepted": 1,
+            "profile_log_filtered": 3,
+            "profile_log_unclassified": 1
+        })
+    );
+}
+
+#[test]
 fn churn_bounds_metric_series_and_reports_overflow() {
     let mut state = Telemetry::new(1.0);
     for id in 0..1024 {
@@ -162,6 +189,7 @@ fn churn_bounds_metric_series_and_reports_overflow() {
             topic: format!("/wheel/{id}"),
             count: 1,
             gap_ns: Some(100),
+            receipt_unix_ns: None,
             visible: Some(1),
             matched: Some(1),
             coverage: "full".into(),

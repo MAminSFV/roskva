@@ -17,9 +17,13 @@ The [observer](../adapters/observer/__main__.py) polls the graph every three sec
 | Graph | Counts exclude the observer. A remap that prevents an accurate count can produce `graph_unavailable`. |
 | Topic | Compare visible writers, matched writers and fresh receipts. The default reader uses best effort and volatile durability. `--topic-qos reliable` can exclude best-effort writers. Exported metrics describe receipts and gaps without payloads. |
 | Service | Enable client introspection. A matched writer alone cannot confirm a call. Events sent before the reader matches can be lost. |
-| Logs | Omitting `--no-logs` exports visible `/rosout` bodies, logger names and locations. Receipt time remains distinct from the source stamp. |
+| Logs | Without a profile or `--no-logs`, the observer exports visible `/rosout` bodies, logger names and locations. Receipt time remains distinct from the source stamp. |
 
 Selections use resolved names. Preserve the `/_service_event` suffix when remapping event topics. Name-only selections wait for type discovery. Install the relevant ROS interfaces for typed selections. Declare `--unix-service` only for verified continuous Unix time. Use `--simulated-service` or `--simulated-logs` for simulated clocks. See the [signal contract](technical-specification.md).
+
+### Live observation profiles
+
+Use `roskva preview --config navigation.yaml` and then `roskva observe --local --config navigation.yaml`. The [profile contract](observation-profiles.md) defines the syntax, admission limits and recovery behavior. Graph counts cover the visible domain. Only selected topics receive application readers. Selected node names appear in [presence metrics and authenticated status](observation-profiles.md#m3-node-presence-and-freshness). A node selector alone creates no topic subscriptions. An enabled log policy filters the shared /rosout stream by logger and severity before record creation. Profiles default to logs off and `--no-logs` takes precedence. Check `profile_admission` for deferred matches. Restart to apply edits.
 
 ## Managed launch
 

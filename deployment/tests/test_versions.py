@@ -50,6 +50,7 @@ class ReleaseVersionTests(unittest.TestCase):
             ("0.1.0-rc.1", "0.1.0rc1", "0.1.0~rc.1-1"),
             ("0.1.0-rc.2", "0.1.0rc2", "0.1.0~rc.2-1"),
             ("0.1.0-rc.3", "0.1.0rc3", "0.1.0~rc.3-1"),
+            ("0.1.0-rc.4", "0.1.0rc4", "0.1.0~rc.4-1"),
             ("1.20.32-rc.12", "1.20.32rc12", "1.20.32~rc.12-1"),
             ("0.1.0", "0.1.0", "0.1.0-1"),
         ):
@@ -57,7 +58,7 @@ class ReleaseVersionTests(unittest.TestCase):
                 self.assertEqual(versions.python_version(cargo), python)
                 self.assertEqual(versions.debian_version(cargo), debian)
                 self.assertIsNotNone(re.fullmatch(versions.DEBIAN, debian))
-        ordered = ["0.0.9", "0.1.0-rc.1", "0.1.0-rc.2", "0.1.0-rc.3", "0.1.0-rc.10", "0.1.0"]
+        ordered = ["0.0.9", "0.1.0-rc.1", "0.1.0-rc.2", "0.1.0-rc.3", "0.1.0-rc.4", "0.1.0-rc.10", "0.1.0"]
         converted = [Version(versions.python_version(v)) for v in ordered]
         self.assertEqual(converted, sorted(set(converted)))
 

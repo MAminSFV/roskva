@@ -23,6 +23,7 @@ APACHE = {
     "opentelemetry_sdk-0.32.1": "Apache-2.0",
     "r-efi-5.3.0": "MIT OR Apache-2.0 OR LGPL-2.1-or-later",
     "r-efi-6.0.0": "MIT OR Apache-2.0 OR LGPL-2.1-or-later",
+    "yaml-rust2-0.13.2": "MIT OR Apache-2.0",
 }
 OBJC = {"objc2-0.6.5", "objc2-encode-4.1.0", "block2-0.6.2"}
 CARGO = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo"))
@@ -50,6 +51,8 @@ def crate_notices(package, cache):
     if not any("/" not in path for path in texts):
         label, path = reviewed_fallback(key, license_id)
         texts[label] = clean(path.read_text())
+    if key == "yaml-rust2-0.13.2":
+        texts["src/lib.rs"] = "Copyright 2015, Yuheng Chen.\nCopyright 2023, Ethiraric."
     return key, license_id, texts
 
 

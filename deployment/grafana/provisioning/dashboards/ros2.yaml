@@ -3,5 +3,8 @@ providers:
   - name: ros2
     type: file
     folder: Robotics
+    # Poll the read-only Compose mount, including on hosts without file events.
+    updateIntervalSeconds: 15
+    allowUiUpdates: false
     options:
       path: /var/lib/ros2-dashboards

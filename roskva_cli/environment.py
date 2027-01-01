@@ -19,6 +19,12 @@ def producer_env(env):
             if not k.startswith("OTEL_EXPORTER_") and k != "ROSKVA_SESSION_ID"}
 
 
+def preview_env(source):
+    env = producer_env(source)
+    env.pop("ROSKVA_TOKEN", None)
+    return env
+
+
 def local_env(source):
     # A local trial must never inherit a remote signal route, proxy or collector credentials.
     env = producer_env(source)

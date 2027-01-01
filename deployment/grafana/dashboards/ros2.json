@@ -1,421 +1,134 @@
 {
-  "uid": "ros2-observation",
-  "title": "Roskva · ROS 2 observation",
-  "tags": [
-    "ros2"
-  ],
-  "schemaVersion": 40,
-  "version": 4,
-  "timezone": "browser",
-  "time": {
-    "from": "now-15m",
-    "to": "now"
-  },
-  "refresh": "5s",
-  "templating": {
-    "list": [
-      {
-        "name": "scope",
-        "label": "Observation scope",
-        "type": "query",
-        "datasource": {
-          "type": "prometheus",
-          "uid": "mimir"
-        },
-        "query": {
-          "query": "label_values(ros2_scope)",
-          "refId": "scope-values"
-        },
-        "definition": "label_values(ros2_scope)",
-        "refresh": 1,
-        "multi": true,
-        "includeAll": true,
-        "allValue": ".+",
-        "current": {
-          "text": "All",
-          "value": "$__all"
-        }
-      }
-    ]
-  },
+  "graphTooltip": 1,
   "panels": [
     {
-      "id": 15,
-      "title": "Visible nodes",
-      "description": "Last observed count in this time window, excluding the observer. Stopped sessions may leave an old sample.",
-      "type": "stat",
       "datasource": {
         "type": "prometheus",
         "uid": "mimir"
       },
-      "gridPos": {
-        "x": 0,
-        "y": 0,
-        "w": 8,
-        "h": 4
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "ros2_graph_nodes{ros2_scope=~\"${scope:regex}\"}",
-          "legendFormat": "{{ros2_scope}}",
-          "range": true
-        }
-      ],
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false,
-          "fields": ""
-        },
-        "graphMode": "area",
-        "colorMode": "value"
-      },
+      "description": "At the end of the selected time range. A failed graph poll breaks the absence streak. Stale after three intervals, even if the agent also stopped.",
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
-          "decimals": 0,
           "color": {
-            "mode": "fixed",
-            "fixedColor": "blue"
-          }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 16,
-      "title": "Visible publishers",
-      "description": "Last observed count in this time window, excluding the observer. Stopped sessions may leave an old sample.",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "mimir"
-      },
-      "gridPos": {
-        "x": 8,
-        "y": 0,
-        "w": 8,
-        "h": 4
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "ros2_graph_publishers{ros2_scope=~\"${scope:regex}\"}",
-          "legendFormat": "{{ros2_scope}}",
-          "range": true
-        }
-      ],
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false,
-          "fields": ""
-        },
-        "graphMode": "area",
-        "colorMode": "value"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "decimals": 0,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "green"
-          }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 17,
-      "title": "Visible subscriptions",
-      "description": "Last observed count in this time window, excluding the observer. Stopped sessions may leave an old sample.",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "mimir"
-      },
-      "gridPos": {
-        "x": 16,
-        "y": 0,
-        "w": 8,
-        "h": 4
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "ros2_graph_subscriptions{ros2_scope=~\"${scope:regex}\"}",
-          "legendFormat": "{{ros2_scope}}",
-          "range": true
-        }
-      ],
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false,
-          "fields": ""
-        },
-        "graphMode": "area",
-        "colorMode": "value"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "decimals": 0,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "purple"
-          }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 1,
-      "title": "Visible ROS graph",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "mimir"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 4,
-        "w": 12,
-        "h": 7
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "{__name__=~\"ros2_graph_nodes|ros2_graph_publishers|ros2_graph_subscriptions\",ros2_scope=~\"${scope:regex}\"}",
-          "legendFormat": "{{ros2_scope}} · {{instance}} · {{__name__}}",
-          "range": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 2,
-      "title": "Received messages per second",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "mimir"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 4,
-        "w": 12,
-        "h": 7
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "rate(ros2_topic_observed_messages{ros2_scope=~\"${scope:regex}\"}[$__rate_interval])",
-          "legendFormat": "{{ros2_scope}} · {{instance}} · {{ros2_topic}}",
-          "range": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "Hz"
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 12,
-      "title": "Last reported topic coverage",
-      "description": "Most recent report in this window for each observed topic. A stopped observer can leave an old report.",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "mimir"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 11,
-        "w": 8,
-        "h": 6
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "ros2_topic_coverage{ros2_scope=~\"${scope:regex}\"}",
-          "legendFormat": "{{ros2_scope}} · {{instance}} · {{ros2_topic}}",
-          "range": true
-        }
-      ],
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false,
-          "fields": ""
-        },
-        "graphMode": "none",
-        "colorMode": "value"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "noValue": "No samples",
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "blue",
-                "value": null
-              }
-            ]
+            "fixedColor": "blue",
+            "mode": "fixed"
           },
           "mappings": [
             {
-              "type": "value",
               "options": {
                 "0": {
-                  "text": "Unknown",
-                  "color": "gray",
-                  "index": 0
+                  "color": "purple",
+                  "index": 0,
+                  "text": "Observer data stale"
                 },
                 "1": {
-                  "text": "Full",
-                  "color": "green",
-                  "index": 1
+                  "color": "orange",
+                  "index": 1,
+                  "text": "Graph unavailable"
                 },
                 "2": {
-                  "text": "Partial",
-                  "color": "orange",
-                  "index": 2
-                },
-                "3": {
-                  "text": "Unavailable",
-                  "color": "red",
-                  "index": 3
-                },
-                "4": {
-                  "text": "Disabled",
-                  "color": "gray",
-                  "index": 4
+                  "color": "green",
+                  "index": 2,
+                  "text": "Fresh"
                 }
-              }
+              },
+              "type": "value"
             }
-          ]
+          ],
+          "noValue": "No recent profile",
+          "unit": "short"
         },
         "overrides": []
-      }
-    },
-    {
-      "id": 13,
-      "title": "Timer checks since agent start",
-      "description": "Last cumulative value per agent in this window. Only timers with an explicit deadline contribute.",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "mimir"
       },
       "gridPos": {
-        "x": 8,
-        "y": 11,
-        "w": 8,
-        "h": 6
+        "h": 3,
+        "w": 7,
+        "x": 0,
+        "y": 0
       },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "ros2_timer_deadline_checks{ros2_scope=~\"${scope:regex}\"}",
-          "legendFormat": "{{ros2_scope}} · {{instance}} · {{ros2_boundary}}",
-          "range": true
-        }
-      ],
+      "id": 18,
       "options": {
+        "colorMode": "value",
+        "graphMode": "none",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
           ],
-          "values": false,
-          "fields": ""
-        },
-        "graphMode": "none",
-        "colorMode": "value"
+          "fields": "",
+          "values": false
+        }
       },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "noValue": "No samples",
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "blue",
-                "value": null
-              }
-            ]
-          }
-        },
-        "overrides": []
-      }
+      "targets": [
+        {
+          "expr": "(((ros2_observer_fresh{ros2_scope=~\"${scope}\"} == bool 1) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} >= bool -0.001) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} < bool 3 * ros2_observer_poll_interval{ros2_scope=~\"${scope}\"})) * (1 + ros2_observer_graph_available{ros2_scope=~\"${scope}\"}))",
+          "instant": true,
+          "legendFormat": "{{ros2_scope}} · {{instance}}",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Observer data",
+      "type": "stat"
     },
     {
-      "id": 14,
-      "title": "Late completions since agent start",
-      "description": "Last cumulative misses divided by checked completions per agent. Skipped releases are unmeasured.",
-      "type": "stat",
       "datasource": {
         "type": "prometheus",
         "uid": "mimir"
       },
-      "gridPos": {
-        "x": 16,
-        "y": 11,
-        "w": 8,
-        "h": 6
+      "description": "Includes unsuccessful graph polls. Check this before interpreting counts.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "blue",
+            "mode": "fixed"
+          },
+          "noValue": "No recent poll",
+          "unit": "s"
+        },
+        "overrides": []
       },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "ros2_timer_deadline_misses{ros2_scope=~\"${scope:regex}\"} / (ros2_timer_deadline_checks{ros2_scope=~\"${scope:regex}\"} > 0)",
-          "legendFormat": "{{ros2_scope}} · {{instance}} · {{ros2_boundary}}",
-          "range": true
-        }
-      ],
+      "gridPos": {
+        "h": 3,
+        "w": 5,
+        "x": 7,
+        "y": 0
+      },
+      "id": 19,
       "options": {
+        "colorMode": "value",
+        "graphMode": "none",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
           ],
-          "values": false,
-          "fields": ""
-        },
-        "graphMode": "none",
-        "colorMode": "value"
+          "fields": "",
+          "values": false
+        }
       },
+      "targets": [
+        {
+          "expr": "clamp_min(time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"}, 0)",
+          "instant": true,
+          "legendFormat": "{{ros2_scope}} · {{instance}}",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Last poll age",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "description": "Only the current selection on a fresh, available graph. Waiting and pending names are excluded.",
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
-          "noValue": "No samples",
           "color": {
             "mode": "thresholds"
           },
+          "noValue": "No current rows",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -424,266 +137,1589 @@
                 "value": null
               },
               {
-                "value": 1e-15,
-                "color": "orange"
+                "color": "red",
+                "value": 1e-15
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 6,
+        "x": 12,
+        "y": 0
+      },
+      "id": 20,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum by (ros2_scope, instance, robot_id) ((ros2_node_presence{ros2_scope=~\"${scope}\",ros2_node=~\"${namespace}/.+\",ros2_node=~\"${node}\"} and (timestamp(ros2_node_presence{ros2_scope=~\"${scope}\",ros2_node=~\"${namespace}/.+\",ros2_node=~\"${node}\"}) >= on (ros2_scope, instance, robot_id) group_left() timestamp(ros2_observer_last_poll{ros2_scope=~\"${scope}\"}))) == bool 4) and on (ros2_scope, instance, robot_id) ((((ros2_observer_fresh{ros2_scope=~\"${scope}\"} == bool 1) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} >= bool -0.001) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} < bool 3 * ros2_observer_poll_interval{ros2_scope=~\"${scope}\"})) * (1 + ros2_observer_graph_available{ros2_scope=~\"${scope}\"})) == 2)",
+          "instant": true,
+          "legendFormat": "{{ros2_scope}} · {{instance}}",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Missing nodes",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "description": "Matched names outside the admission budget at the latest valid poll. Scope-wide, independent of display filters.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "No current poll",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1e-15
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 6,
+        "x": 18,
+        "y": 0
+      },
+      "id": 27,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "expr": "ros2_observer_deferred_nodes{ros2_scope=~\"${scope}\"} and ((((ros2_observer_fresh{ros2_scope=~\"${scope}\"} == bool 1) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} >= bool -0.001) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} < bool 3 * ros2_observer_poll_interval{ros2_scope=~\"${scope}\"})) * (1 + ros2_observer_graph_available{ros2_scope=~\"${scope}\"})) == 2)",
+          "instant": true,
+          "legendFormat": "{{ros2_scope}} · {{instance}}",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Deferred nodes",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "description": "All visible participants in this observer's domain, excluding the observer. Independent of the node and namespace controls.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "blue",
+            "mode": "fixed"
+          },
+          "noValue": "No recent report",
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 8,
+        "x": 0,
+        "y": 3
+      },
+      "id": 15,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "expr": "(ros2_graph_nodes{ros2_scope=~\"${scope}\"} and (time() - timestamp(ros2_graph_nodes{ros2_scope=~\"${scope}\"}) < 30)) unless on (ros2_scope, instance, robot_id) ((((ros2_observer_fresh{ros2_scope=~\"${scope}\"} == bool 1) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} >= bool -0.001) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} < bool 3 * ros2_observer_poll_interval{ros2_scope=~\"${scope}\"})) * (1 + ros2_observer_graph_available{ros2_scope=~\"${scope}\"})) < 2)",
+          "instant": true,
+          "legendFormat": "{{ros2_scope}} · {{instance}}",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Domain · visible nodes",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "description": "All visible participants in this observer's domain, excluding the observer. Independent of the node and namespace controls.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "blue",
+            "mode": "fixed"
+          },
+          "noValue": "No recent report",
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 8,
+        "x": 8,
+        "y": 3
+      },
+      "id": 16,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "expr": "(ros2_graph_publishers{ros2_scope=~\"${scope}\"} and (time() - timestamp(ros2_graph_publishers{ros2_scope=~\"${scope}\"}) < 30)) unless on (ros2_scope, instance, robot_id) ((((ros2_observer_fresh{ros2_scope=~\"${scope}\"} == bool 1) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} >= bool -0.001) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} < bool 3 * ros2_observer_poll_interval{ros2_scope=~\"${scope}\"})) * (1 + ros2_observer_graph_available{ros2_scope=~\"${scope}\"})) < 2)",
+          "instant": true,
+          "legendFormat": "{{ros2_scope}} · {{instance}}",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Domain · visible publishers",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "description": "All visible participants in this observer's domain, excluding the observer. Independent of the node and namespace controls.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "blue",
+            "mode": "fixed"
+          },
+          "noValue": "No recent report",
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 8,
+        "x": 16,
+        "y": 3
+      },
+      "id": 17,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "expr": "(ros2_graph_subscriptions{ros2_scope=~\"${scope}\"} and (time() - timestamp(ros2_graph_subscriptions{ros2_scope=~\"${scope}\"}) < 30)) unless on (ros2_scope, instance, robot_id) ((((ros2_observer_fresh{ros2_scope=~\"${scope}\"} == bool 1) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} >= bool -0.001) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} < bool 3 * ros2_observer_poll_interval{ros2_scope=~\"${scope}\"})) * (1 + ros2_observer_graph_available{ros2_scope=~\"${scope}\"})) < 2)",
+          "instant": true,
+          "legendFormat": "{{ros2_scope}} · {{instance}}",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Domain · visible subscriptions",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "description": "Click a name to focus its timeline. Instances count visible participants with this name. Last seen is local time. A dash means no observation. A missing name alone cannot establish a crash.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          },
+          "noValue": "—"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Node"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 300
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Focus this node",
+                    "url": "/d/ros2-observation/roskva-c2b7-ros-2-observation?${__url_time_range}&${scope:queryparam}&${namespace:queryparam}&var-node=${__value.raw:percentencode}&${topic:queryparam}&${logger:queryparam}&${severity:queryparam}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "State"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 120
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "0": {
+                        "color": "gray",
+                        "index": 0,
+                        "text": "Unknown"
+                      },
+                      "1": {
+                        "color": "blue",
+                        "index": 1,
+                        "text": "Waiting"
+                      },
+                      "2": {
+                        "color": "green",
+                        "index": 2,
+                        "text": "Visible"
+                      },
+                      "3": {
+                        "color": "orange",
+                        "index": 3,
+                        "text": "Pending"
+                      },
+                      "4": {
+                        "color": "red",
+                        "index": 4,
+                        "text": "Missing"
+                      },
+                      "5": {
+                        "color": "purple",
+                        "index": 5,
+                        "text": "Stale"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Instances"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Last seen"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 215
+              },
+              {
+                "id": "unit",
+                "value": "dateTimeAsLocal"
               }
             ]
           }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 3,
-      "title": "Callback duration p95",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "mimir"
+        ]
       },
       "gridPos": {
+        "h": 6,
+        "w": 24,
         "x": 0,
-        "y": 17,
-        "w": 12,
-        "h": 7
+        "y": 6
+      },
+      "id": 21,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "sortBy": [
+          {
+            "desc": true,
+            "displayName": "State"
+          }
+        ]
       },
       "targets": [
         {
-          "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (le, ros2_scope, instance, ros2_kind, ros2_boundary) (rate(ros2_callback_duration_bucket{ros2_scope=~\"${scope:regex}\"}[$__rate_interval])))",
-          "legendFormat": "{{ros2_scope}} · {{instance}} · {{ros2_kind}} · {{ros2_boundary}}",
-          "range": true
+          "expr": "((ros2_node_presence{ros2_scope=~\"${scope}\",ros2_node=~\"${namespace}/.+\",ros2_node=~\"${node}\"} and (timestamp(ros2_node_presence{ros2_scope=~\"${scope}\",ros2_node=~\"${namespace}/.+\",ros2_node=~\"${node}\"}) >= on (ros2_scope, instance, robot_id) group_left() timestamp(ros2_observer_last_poll{ros2_scope=~\"${scope}\"}))) * on (ros2_scope, instance, robot_id) group_left() (((ros2_observer_fresh{ros2_scope=~\"${scope}\"} == bool 1) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} >= bool -0.001) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} < bool 3 * ros2_observer_poll_interval{ros2_scope=~\"${scope}\"})) * ros2_observer_graph_available{ros2_scope=~\"${scope}\"})) + on (ros2_scope, instance, robot_id) group_left() (5 * (1 - ((ros2_observer_fresh{ros2_scope=~\"${scope}\"} == bool 1) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} >= bool -0.001) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} < bool 3 * ros2_observer_poll_interval{ros2_scope=~\"${scope}\"}))))",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        },
+        {
+          "expr": "((ros2_node_instances{ros2_scope=~\"${scope}\",ros2_node=~\"${namespace}/.+\",ros2_node=~\"${node}\"} and (timestamp(ros2_node_instances{ros2_scope=~\"${scope}\",ros2_node=~\"${namespace}/.+\",ros2_node=~\"${node}\"}) == on (ros2_scope, instance, robot_id) group_left() timestamp(ros2_observer_last_poll{ros2_scope=~\"${scope}\"}))) * 1) and on (ros2_scope, instance, robot_id) ((((ros2_observer_fresh{ros2_scope=~\"${scope}\"} == bool 1) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} >= bool -0.001) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} < bool 3 * ros2_observer_poll_interval{ros2_scope=~\"${scope}\"})) * (1 + ros2_observer_graph_available{ros2_scope=~\"${scope}\"})) == 2)",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "B"
+        },
+        {
+          "expr": "(ros2_node_last_seen{ros2_scope=~\"${scope}\",ros2_node=~\"${namespace}/.+\",ros2_node=~\"${node}\"} and (timestamp(ros2_node_last_seen{ros2_scope=~\"${scope}\",ros2_node=~\"${namespace}/.+\",ros2_node=~\"${node}\"}) == on (ros2_scope, instance, robot_id) group_left() timestamp(ros2_observer_last_poll{ros2_scope=~\"${scope}\"}))) * 1000",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "C"
         }
       ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s"
+      "title": "Selected nodes",
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
         },
-        "overrides": []
-      }
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true,
+              "job": true
+            },
+            "indexByName": {
+              "Value #A": 1,
+              "Value #B": 2,
+              "Value #C": 3,
+              "instance": 6,
+              "robot_id": 5,
+              "ros2_node": 0,
+              "ros2_scope": 4
+            },
+            "renameByName": {
+              "Value #A": "State",
+              "Value #B": "Instances",
+              "Value #C": "Last seen",
+              "instance": "Agent",
+              "robot_id": "Robot",
+              "ros2_node": "Node",
+              "ros2_scope": "Scope"
+            }
+          }
+        }
+      ],
+      "type": "table"
     },
     {
-      "id": 4,
-      "title": "Client round-trip duration p95",
-      "type": "timeseries",
       "datasource": {
         "type": "prometheus",
         "uid": "mimir"
       },
+      "description": "Drag over a transition to zoom every panel. Pending is one valid absence, Missing is two. A return to Visible means rediscovery. Gaps mean no samples. Zoom in for short transitions.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "gray",
+            "mode": "fixed"
+          },
+          "custom": {
+            "fillOpacity": 85,
+            "lineWidth": 0,
+            "spanNulls": false
+          },
+          "mappings": [
+            {
+              "options": {
+                "-1": {
+                  "color": "gray",
+                  "index": 6,
+                  "text": "No node samples in range"
+                },
+                "0": {
+                  "color": "gray",
+                  "index": 0,
+                  "text": "Unknown"
+                },
+                "1": {
+                  "color": "blue",
+                  "index": 1,
+                  "text": "Waiting"
+                },
+                "2": {
+                  "color": "green",
+                  "index": 2,
+                  "text": "Visible"
+                },
+                "3": {
+                  "color": "orange",
+                  "index": 3,
+                  "text": "Pending"
+                },
+                "4": {
+                  "color": "red",
+                  "index": 4,
+                  "text": "Missing"
+                },
+                "5": {
+                  "color": "purple",
+                  "index": 5,
+                  "text": "Stale"
+                }
+              },
+              "type": "value"
+            }
+          ]
+        },
+        "overrides": []
+      },
       "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 12
+      },
+      "id": 22,
+      "maxDataPoints": 1500,
+      "options": {
+        "alignValue": "center",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "mergeValues": true,
+        "pageSize": 8,
+        "rowHeight": 0.85,
+        "showValue": "auto",
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "targets": [
+        {
+          "expr": "((ros2_node_presence{ros2_scope=~\"${scope}\",ros2_node=~\"${namespace}/.+\",ros2_node=~\"${node}\"} and (timestamp(ros2_node_presence{ros2_scope=~\"${scope}\",ros2_node=~\"${namespace}/.+\",ros2_node=~\"${node}\"}) >= on (ros2_scope, instance, robot_id) group_left() timestamp(ros2_observer_last_poll{ros2_scope=~\"${scope}\"}))) * on (ros2_scope, instance, robot_id) group_left() (((ros2_observer_fresh{ros2_scope=~\"${scope}\"} == bool 1) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} >= bool -0.001) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} < bool 3 * ros2_observer_poll_interval{ros2_scope=~\"${scope}\"})) * ros2_observer_graph_available{ros2_scope=~\"${scope}\"})) + on (ros2_scope, instance, robot_id) group_left() (5 * (1 - ((ros2_observer_fresh{ros2_scope=~\"${scope}\"} == bool 1) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} >= bool -0.001) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} < bool 3 * ros2_observer_poll_interval{ros2_scope=~\"${scope}\"}))))",
+          "instant": false,
+          "interval": "1s",
+          "legendFormat": "{{ros2_scope}} · {{instance}} · {{ros2_node}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "expr": "-absent_over_time(ros2_node_presence{ros2_scope=~\"${scope}\",ros2_node=~\"${namespace}/.+\",ros2_node=~\"${node}\"}[$__range] @ end()) unless on () (ros2_node_presence{ros2_scope=~\"${scope}\",ros2_node=~\"${namespace}/.+\",ros2_node=~\"${node}\"} @ start() and (timestamp(ros2_node_presence{ros2_scope=~\"${scope}\",ros2_node=~\"${namespace}/.+\",ros2_node=~\"${node}\"} @ start()) >= on (ros2_scope, instance, robot_id) group_left() timestamp(ros2_observer_last_poll{ros2_scope=~\"${scope}\"} @ start())))",
+          "instant": false,
+          "legendFormat": "Selection",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "Node presence",
+      "type": "state-timeline"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "description": "Most recent valid report per topic. Partial means some publishers were unmatched. No report is distinct from zero publishers.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "blue",
+            "mode": "fixed"
+          },
+          "mappings": [
+            {
+              "options": {
+                "0": {
+                  "color": "gray",
+                  "index": 0,
+                  "text": "Unknown"
+                },
+                "1": {
+                  "color": "green",
+                  "index": 1,
+                  "text": "Full"
+                },
+                "2": {
+                  "color": "orange",
+                  "index": 2,
+                  "text": "Partial"
+                },
+                "3": {
+                  "color": "red",
+                  "index": 3,
+                  "text": "Unavailable"
+                },
+                "4": {
+                  "color": "gray",
+                  "index": 4,
+                  "text": "Disabled"
+                }
+              },
+              "type": "value"
+            }
+          ],
+          "noValue": "No recent coverage",
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 12,
+        "x": 0,
+        "y": 20
+      },
+      "id": 12,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "orientation": "vertical",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "text": {
+          "titleSize": 13
+        },
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "expr": "(ros2_topic_coverage{ros2_scope=~\"${scope}\",ros2_topic=~\"${namespace}/.+\",ros2_topic=~\"${topic}\"} and (time() - timestamp(ros2_topic_coverage{ros2_scope=~\"${scope}\",ros2_topic=~\"${namespace}/.+\",ros2_topic=~\"${topic}\"}) < 30)) unless on (ros2_scope, instance, robot_id) ((((ros2_observer_fresh{ros2_scope=~\"${scope}\"} == bool 1) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} >= bool -0.001) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} < bool 3 * ros2_observer_poll_interval{ros2_scope=~\"${scope}\"})) * (1 + ros2_observer_graph_available{ros2_scope=~\"${scope}\"})) < 2)",
+          "instant": true,
+          "legendFormat": "{{ros2_topic}} · {{ros2_scope}} · {{instance}}",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Topic coverage",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "description": "Seconds since the last message received by this observer. Absent until first receipt. Quiet event-driven topics may be normal.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "blue",
+            "mode": "fixed"
+          },
+          "noValue": "No recent report",
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 12,
         "x": 12,
-        "y": 17,
-        "w": 12,
-        "h": 7
+        "y": 20
+      },
+      "id": 23,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "orientation": "vertical",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "text": {
+          "titleSize": 13
+        },
+        "textMode": "value_and_name"
       },
       "targets": [
         {
-          "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (le, ros2_scope, instance, ros2_service) (rate(ros2_service_round_trip_duration_bucket{ros2_scope=~\"${scope:regex}\"}[$__rate_interval])))",
-          "legendFormat": "{{ros2_scope}} · {{instance}} · {{ros2_service}}",
-          "range": true
+          "expr": "clamp_min(time() - ((ros2_topic_last_receipt{ros2_scope=~\"${scope}\",ros2_topic=~\"${namespace}/.+\",ros2_topic=~\"${topic}\"} and (time() - timestamp(ros2_topic_last_receipt{ros2_scope=~\"${scope}\",ros2_topic=~\"${namespace}/.+\",ros2_topic=~\"${topic}\"}) < 30)) unless on (ros2_scope, instance, robot_id) ((((ros2_observer_fresh{ros2_scope=~\"${scope}\"} == bool 1) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} >= bool -0.001) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} < bool 3 * ros2_observer_poll_interval{ros2_scope=~\"${scope}\"})) * (1 + ros2_observer_graph_available{ros2_scope=~\"${scope}\"})) < 2)), 0)",
+          "instant": true,
+          "legendFormat": "{{ros2_topic}} · {{ros2_scope}} · {{instance}}",
+          "range": false,
+          "refId": "A"
         }
       ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s"
-        },
-        "overrides": []
-      }
+      "title": "Last receipt age",
+      "type": "stat"
     },
     {
-      "id": 9,
-      "title": "Timer start delay p95",
-      "type": "timeseries",
       "datasource": {
         "type": "prometheus",
         "uid": "mimir"
       },
-      "gridPos": {
-        "x": 0,
-        "y": 24,
-        "w": 8,
-        "h": 7
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (le, ros2_scope, instance, ros2_boundary) (rate(ros2_timer_start_delay_bucket{ros2_scope=~\"${scope:regex}\"}[$__rate_interval])))",
-          "legendFormat": "{{ros2_scope}} · {{instance}} · {{ros2_boundary}}",
-          "range": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s"
-        },
-        "overrides": []
-      },
-      "description": "Steady timers with a known scheduled release. Missing schedule evidence produces no sample."
-    },
-    {
-      "id": 10,
-      "title": "Release to finish p95",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "mimir"
-      },
-      "gridPos": {
-        "x": 8,
-        "y": 24,
-        "w": 8,
-        "h": 7
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (le, ros2_scope, instance, ros2_boundary) (rate(ros2_timer_release_to_finish_bucket{ros2_scope=~\"${scope:regex}\"}[$__rate_interval])))",
-          "legendFormat": "{{ros2_scope}} · {{instance}} · {{ros2_boundary}}",
-          "range": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s"
-        },
-        "overrides": []
-      },
-      "description": "Steady timers with a known scheduled release. Missing schedule evidence produces no sample."
-    },
-    {
-      "id": 11,
-      "title": "Timer deadline misses / s",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "mimir"
-      },
-      "gridPos": {
-        "x": 16,
-        "y": 24,
-        "w": 8,
-        "h": 7
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "rate(ros2_timer_deadline_misses{ros2_scope=~\"${scope:regex}\"}[$__rate_interval])",
-          "legendFormat": "{{ros2_scope}} · {{instance}} · {{ros2_boundary}}",
-          "range": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "ops"
-        },
-        "overrides": []
-      },
-      "description": "Rate of late completions. Missing data can indicate no checks or insufficient samples. Skipped releases are outside this count."
-    },
-    {
-      "id": 5,
-      "title": "Collection events per second",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "mimir"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 31,
-        "w": 12,
-        "h": 7
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum by (ros2_scope, instance, reason) (rate(ros2_collection_events{ros2_scope=~\"${scope:regex}\"}[$__rate_interval]))",
-          "legendFormat": "{{ros2_scope}} · {{instance}} · {{reason}}",
-          "range": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "ops"
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 6,
-      "title": "Matched and visible publishers",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "mimir"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 31,
-        "w": 12,
-        "h": 7
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "{__name__=~\"ros2_topic_publishers_visible|ros2_topic_publishers_matched\",ros2_scope=~\"${scope:regex}\"}",
-          "legendFormat": "{{ros2_scope}} · {{instance}} · {{ros2_topic}} · {{__name__}}",
-          "range": true
-        }
-      ],
+      "description": "Compare writer discovery with reader matching. A shared topic may include writers from other namespaces.",
       "fieldConfig": {
         "defaults": {
           "unit": "short"
         },
         "overrides": []
-      }
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 25
+      },
+      "id": 6,
+      "targets": [
+        {
+          "expr": "(ros2_topic_publishers_visible{ros2_scope=~\"${scope}\",ros2_topic=~\"${namespace}/.+\",ros2_topic=~\"${topic}\"} and (time() - timestamp(ros2_topic_publishers_visible{ros2_scope=~\"${scope}\",ros2_topic=~\"${namespace}/.+\",ros2_topic=~\"${topic}\"}) < 30)) unless on (ros2_scope, instance, robot_id) ((((ros2_observer_fresh{ros2_scope=~\"${scope}\"} == bool 1) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} >= bool -0.001) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} < bool 3 * ros2_observer_poll_interval{ros2_scope=~\"${scope}\"})) * (1 + ros2_observer_graph_available{ros2_scope=~\"${scope}\"})) < 2)",
+          "instant": false,
+          "legendFormat": "Visible · {{ros2_topic}} · {{ros2_scope}} · {{instance}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "expr": "(ros2_topic_publishers_matched{ros2_scope=~\"${scope}\",ros2_topic=~\"${namespace}/.+\",ros2_topic=~\"${topic}\"} and (time() - timestamp(ros2_topic_publishers_matched{ros2_scope=~\"${scope}\",ros2_topic=~\"${namespace}/.+\",ros2_topic=~\"${topic}\"}) < 30)) unless on (ros2_scope, instance, robot_id) ((((ros2_observer_fresh{ros2_scope=~\"${scope}\"} == bool 1) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} >= bool -0.001) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} < bool 3 * ros2_observer_poll_interval{ros2_scope=~\"${scope}\"})) * (1 + ros2_observer_graph_available{ros2_scope=~\"${scope}\"})) < 2)",
+          "instant": false,
+          "legendFormat": "Matched · {{ros2_topic}} · {{ros2_scope}} · {{instance}}",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "Matched and visible publishers",
+      "type": "timeseries"
     },
     {
-      "id": 7,
-      "title": "ROS logs",
-      "type": "logs",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "description": "Observed deliveries, including shared writers. Rates need multiple samples.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 25
+      },
+      "id": 2,
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "expr": "rate(ros2_topic_observed_messages{ros2_scope=~\"${scope}\",ros2_topic=~\"${namespace}/.+\",ros2_topic=~\"${topic}\"}[$__rate_interval])",
+          "instant": false,
+          "legendFormat": "{{ros2_topic}} · {{ros2_scope}} · {{instance}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Received messages per second",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "description": "Observed inter-arrival time. No new gaps are measured while traffic is silent. Check last receipt age too.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 25
+      },
+      "id": 24,
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, ros2_scope, instance, robot_id, ros2_topic) (rate(ros2_topic_observed_gap_bucket{ros2_scope=~\"${scope}\",ros2_topic=~\"${namespace}/.+\",ros2_topic=~\"${topic}\"}[$__rate_interval])))",
+          "instant": false,
+          "legendFormat": "{{ros2_topic}} · {{ros2_scope}} · {{instance}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Receipt gap p95",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "description": "Effective ROS severity floor for this observer. Lowering the display severity cannot recover discarded messages.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "blue",
+            "mode": "fixed"
+          },
+          "mappings": [
+            {
+              "options": {
+                "-1": {
+                  "color": "purple",
+                  "index": 0,
+                  "text": "Observer data stale"
+                },
+                "0": {
+                  "color": "gray",
+                  "index": 1,
+                  "text": "Logs disabled"
+                },
+                "10": {
+                  "color": "blue",
+                  "index": 2,
+                  "text": "DEBUG"
+                },
+                "20": {
+                  "color": "blue",
+                  "index": 3,
+                  "text": "INFO"
+                },
+                "30": {
+                  "color": "blue",
+                  "index": 4,
+                  "text": "WARN"
+                },
+                "40": {
+                  "color": "blue",
+                  "index": 5,
+                  "text": "ERROR"
+                },
+                "50": {
+                  "color": "blue",
+                  "index": 6,
+                  "text": "FATAL"
+                }
+              },
+              "type": "value"
+            }
+          ],
+          "noValue": "No recent profile",
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 0,
+        "y": 32
+      },
+      "id": 25,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "expr": "(ros2_observer_log_min_severity{ros2_scope=~\"${scope}\"} * ros2_observer_logs_enabled{ros2_scope=~\"${scope}\"} + 1) * ((ros2_observer_fresh{ros2_scope=~\"${scope}\"} == bool 1) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} >= bool -0.001) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} < bool 3 * ros2_observer_poll_interval{ros2_scope=~\"${scope}\"})) - 1",
+          "instant": true,
+          "legendFormat": "{{ros2_scope}} · {{instance}}",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Forwarding severity floor",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "description": "Estimated increases per agent. Unclassified is a subset of filtered. Increases need a baseline. Display filters do not change these counts.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "blue",
+            "mode": "fixed"
+          },
+          "decimals": 0,
+          "noValue": "No counter baseline",
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 10,
+        "x": 6,
+        "y": 32
+      },
+      "id": 26,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "orientation": "vertical",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "text": {
+          "titleSize": 13
+        },
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "expr": "sum by (ros2_scope, instance, robot_id, reason) (increase(ros2_collection_events{ros2_scope=~\"${scope}\",reason=~\"profile_log_accepted|profile_log_filtered|profile_log_unclassified\"}[$__range]))",
+          "instant": true,
+          "legendFormat": "{{reason}} · {{ros2_scope}} · {{instance}}",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Log decisions in range",
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^profile_log_",
+            "renamePattern": ""
+          }
+        }
+      ],
+      "type": "stat"
+    },
+    {
       "datasource": {
         "type": "loki",
         "uid": "loki"
       },
+      "description": "Forwarded records across the displayed scopes, logger names and levels. Check policy and freshness separately.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "blue",
+            "mode": "fixed"
+          },
+          "mappings": [
+            {
+              "options": {
+                "0": {
+                  "color": "gray",
+                  "index": 0,
+                  "text": "No matching logs received"
+                }
+              },
+              "type": "value"
+            }
+          ],
+          "noValue": "No result",
+          "unit": "short"
+        },
+        "overrides": []
+      },
       "gridPos": {
-        "x": 0,
-        "y": 38,
-        "w": 24,
-        "h": 8
+        "h": 5,
+        "w": 8,
+        "x": 16,
+        "y": 32
+      },
+      "id": 28,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
       },
       "targets": [
         {
-          "refId": "A",
-          "expr": "{service_name=\"roskva-agent\",ros2_scope=~\"${scope:regex}\"}",
-          "queryType": "range"
+          "expr": "sum(count_over_time({service_name=\"roskva-agent\",ros2_scope=~\"${scope}\"} | ros2_logger=~\"${logger}\" | severity_text=~\"${severity}\" | keep ros2_scope [$__range])) or vector(0)",
+          "queryType": "instant",
+          "refId": "A"
         }
-      ]
+      ],
+      "title": "Matching logs in range",
+      "type": "stat"
     },
     {
-      "id": 8,
-      "title": "Measured spans",
-      "type": "table",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "description": "Forwarded records only. Logger names are independent of node identity. Expand a line for metadata. Use the same time window as the presence timeline.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 37
+      },
+      "id": 7,
+      "options": {
+        "enableLogDetails": true,
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true
+      },
+      "targets": [
+        {
+          "expr": "{service_name=\"roskva-agent\",ros2_scope=~\"${scope}\"} | ros2_logger=~\"${logger}\" | severity_text=~\"${severity}\" | line_format \"{{.severity_text}}  {{.ros2_logger}}  {{ __line__ }}\"",
+          "queryType": "range",
+          "refId": "A"
+        }
+      ],
+      "title": "ROS logs",
+      "type": "logs"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "description": "Domain totals over time, independent of selected names.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 45
+      },
+      "id": 1,
+      "targets": [
+        {
+          "expr": "(ros2_graph_nodes{ros2_scope=~\"${scope}\"} and (time() - timestamp(ros2_graph_nodes{ros2_scope=~\"${scope}\"}) < 30)) unless on (ros2_scope, instance, robot_id) ((((ros2_observer_fresh{ros2_scope=~\"${scope}\"} == bool 1) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} >= bool -0.001) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} < bool 3 * ros2_observer_poll_interval{ros2_scope=~\"${scope}\"})) * (1 + ros2_observer_graph_available{ros2_scope=~\"${scope}\"})) < 2)",
+          "instant": false,
+          "legendFormat": "Nodes · {{ros2_scope}} · {{instance}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "expr": "(ros2_graph_publishers{ros2_scope=~\"${scope}\"} and (time() - timestamp(ros2_graph_publishers{ros2_scope=~\"${scope}\"}) < 30)) unless on (ros2_scope, instance, robot_id) ((((ros2_observer_fresh{ros2_scope=~\"${scope}\"} == bool 1) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} >= bool -0.001) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} < bool 3 * ros2_observer_poll_interval{ros2_scope=~\"${scope}\"})) * (1 + ros2_observer_graph_available{ros2_scope=~\"${scope}\"})) < 2)",
+          "instant": false,
+          "legendFormat": "Publishers · {{ros2_scope}} · {{instance}}",
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "expr": "(ros2_graph_subscriptions{ros2_scope=~\"${scope}\"} and (time() - timestamp(ros2_graph_subscriptions{ros2_scope=~\"${scope}\"}) < 30)) unless on (ros2_scope, instance, robot_id) ((((ros2_observer_fresh{ros2_scope=~\"${scope}\"} == bool 1) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} >= bool -0.001) * (time() - ros2_observer_last_poll{ros2_scope=~\"${scope}\"} < bool 3 * ros2_observer_poll_interval{ros2_scope=~\"${scope}\"})) * (1 + ros2_observer_graph_available{ros2_scope=~\"${scope}\"})) < 2)",
+          "instant": false,
+          "legendFormat": "Subscriptions · {{ros2_scope}} · {{instance}}",
+          "range": true,
+          "refId": "C"
+        }
+      ],
+      "title": "Visible ROS graph",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "description": "Scope-wide diagnostics, including loss and filtering.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 45
+      },
+      "id": 5,
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum by (ros2_scope, instance, robot_id, reason) (rate(ros2_collection_events{ros2_scope=~\"${scope}\"}[$__rate_interval]))",
+          "instant": false,
+          "legendFormat": "{{ros2_scope}} · {{instance}} · {{reason}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Collection events per second",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "description": "Last cumulative count of completions with an explicit budget.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "blue",
+            "mode": "fixed"
+          },
+          "noValue": "No samples",
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 12,
+        "x": 0,
+        "y": 52
+      },
+      "id": 13,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "expr": "ros2_timer_deadline_checks{ros2_scope=~\"${scope}\"}",
+          "instant": false,
+          "legendFormat": "{{ros2_scope}} · {{instance}} · {{ros2_boundary}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Timer checks since agent start",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "description": "Last cumulative misses divided by checked completions per agent. Skipped releases are unmeasured.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "No samples",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1e-15
+              }
+            ]
+          },
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 12,
+        "x": 12,
+        "y": 52
+      },
+      "id": 14,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "expr": "ros2_timer_deadline_misses{ros2_scope=~\"${scope}\"} / (ros2_timer_deadline_checks{ros2_scope=~\"${scope}\"} > 0)",
+          "instant": false,
+          "legendFormat": "{{ros2_scope}} · {{instance}} · {{ros2_boundary}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Late completions since agent start",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "description": "Instrumented measurements only. Selecting a node does not turn on tracing.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 57
+      },
+      "id": 3,
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, ros2_scope, instance, robot_id, ros2_kind, ros2_boundary) (rate(ros2_callback_duration_bucket{ros2_scope=~\"${scope}\"}[$__rate_interval])))",
+          "instant": false,
+          "legendFormat": "{{ros2_scope}} · {{instance}} · {{ros2_boundary}} · {{ros2_kind}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Callback duration p95",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "description": "Instrumented measurements only. Selecting a node does not turn on tracing.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 57
+      },
+      "id": 4,
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, ros2_scope, instance, robot_id, ros2_service) (rate(ros2_service_round_trip_duration_bucket{ros2_scope=~\"${scope}\"}[$__rate_interval])))",
+          "instant": false,
+          "legendFormat": "{{ros2_scope}} · {{instance}} · {{ros2_service}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Client round-trip duration p95",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "description": "Instrumented measurements only. Selecting a node does not turn on tracing.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 64
+      },
+      "id": 9,
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, ros2_scope, instance, robot_id, ros2_boundary) (rate(ros2_timer_start_delay_bucket{ros2_scope=~\"${scope}\"}[$__rate_interval])))",
+          "instant": false,
+          "legendFormat": "{{ros2_scope}} · {{instance}} · {{ros2_boundary}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Timer start delay p95",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "description": "Instrumented measurements only. Selecting a node does not turn on tracing.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 64
+      },
+      "id": 10,
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, ros2_scope, instance, robot_id, ros2_boundary) (rate(ros2_timer_release_to_finish_bucket{ros2_scope=~\"${scope}\"}[$__rate_interval])))",
+          "instant": false,
+          "legendFormat": "{{ros2_scope}} · {{instance}} · {{ros2_boundary}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Release to finish p95",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "description": "Rate of late checked completions.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 64
+      },
+      "id": 11,
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "expr": "rate(ros2_timer_deadline_misses{ros2_scope=~\"${scope}\"}[$__rate_interval])",
+          "instant": false,
+          "legendFormat": "{{ros2_scope}} · {{instance}} · {{ros2_boundary}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Timer deadline misses / s",
+      "type": "timeseries"
+    },
+    {
       "datasource": {
         "type": "tempo",
         "uid": "tempo"
       },
-      "gridPos": {
-        "x": 0,
-        "y": 46,
-        "w": 24,
-        "h": 8
+      "description": "Sampled traces from instrumented workloads.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
       },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 71
+      },
+      "id": 8,
       "targets": [
         {
-          "refId": "A",
+          "limit": 50,
+          "query": "{resource.service.name = \"roskva-agent\" && resource.ros2.scope =~ `${scope:regex}`}",
           "queryType": "traceql",
-          "query": "{resource.service.name = \"roskva-agent\" && resource.ros2.scope =~ \"${scope:regex}\"}",
-          "tableType": "traces",
-          "limit": 50
+          "refId": "A",
+          "tableType": "traces"
         }
-      ]
+      ],
+      "title": "Measured spans",
+      "type": "table"
     }
-  ]
+  ],
+  "refresh": "5s",
+  "schemaVersion": 40,
+  "tags": [
+    "ros2"
+  ],
+  "templating": {
+    "list": [
+      {
+        "allValue": ".+",
+        "allowCustomValue": true,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "mimir"
+        },
+        "definition": "label_values(ros2_scope)",
+        "includeAll": true,
+        "label": "Observation scope",
+        "multi": true,
+        "name": "scope",
+        "query": {
+          "query": "label_values(ros2_scope)",
+          "refId": "scope-values"
+        },
+        "refresh": 1,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "allValue": ".*",
+        "allowCustomValue": true,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "mimir"
+        },
+        "definition": "query_result(count by (ns) (label_replace(last_over_time(ros2_node_presence{ros2_scope=~\"${scope}\",ros2_node=~\"/.+/.+\"}[$__range]),\"ns\",\"$1\",\"ros2_node\",\"(/[^/]+)/.+\") or label_replace(last_over_time(ros2_node_presence{ros2_scope=~\"${scope}\",ros2_node=~\"/.+/.+\"}[$__range]),\"ns\",\"$1\",\"ros2_node\",\"(.+)/[^/]+\") or label_replace(last_over_time(ros2_topic_coverage{ros2_scope=~\"${scope}\",ros2_topic=~\"/.+/.+\"}[$__range]),\"ns\",\"$1\",\"ros2_topic\",\"(/[^/]+)/.+\") or label_replace(last_over_time(ros2_topic_coverage{ros2_scope=~\"${scope}\",ros2_topic=~\"/.+/.+\"}[$__range]),\"ns\",\"$1\",\"ros2_topic\",\"(.+)/[^/]+\")))",
+        "description": "Subtree root, e.g. /robot1/nav. All includes the root. Filters nodes and topics only.",
+        "includeAll": true,
+        "label": "Namespace",
+        "multi": true,
+        "name": "namespace",
+        "query": {
+          "query": "query_result(count by (ns) (label_replace(last_over_time(ros2_node_presence{ros2_scope=~\"${scope}\",ros2_node=~\"/.+/.+\"}[$__range]),\"ns\",\"$1\",\"ros2_node\",\"(/[^/]+)/.+\") or label_replace(last_over_time(ros2_node_presence{ros2_scope=~\"${scope}\",ros2_node=~\"/.+/.+\"}[$__range]),\"ns\",\"$1\",\"ros2_node\",\"(.+)/[^/]+\") or label_replace(last_over_time(ros2_topic_coverage{ros2_scope=~\"${scope}\",ros2_topic=~\"/.+/.+\"}[$__range]),\"ns\",\"$1\",\"ros2_topic\",\"(/[^/]+)/.+\") or label_replace(last_over_time(ros2_topic_coverage{ros2_scope=~\"${scope}\",ros2_topic=~\"/.+/.+\"}[$__range]),\"ns\",\"$1\",\"ros2_topic\",\"(.+)/[^/]+\")))",
+          "refId": "namespace-values"
+        },
+        "refresh": 1,
+        "regex": "/ns=\"([^\"]+)\"/",
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "allValue": ".+",
+        "allowCustomValue": true,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "mimir"
+        },
+        "definition": "label_values(ros2_node_presence{ros2_scope=~\"${scope}\",ros2_node=~\"${namespace}/.+\"}, ros2_node)",
+        "includeAll": true,
+        "label": "Node",
+        "multi": true,
+        "name": "node",
+        "query": {
+          "query": "label_values(ros2_node_presence{ros2_scope=~\"${scope}\",ros2_node=~\"${namespace}/.+\"}, ros2_node)",
+          "refId": "node-values"
+        },
+        "refresh": 1,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "allValue": ".+",
+        "allowCustomValue": true,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "mimir"
+        },
+        "definition": "label_values(ros2_topic_coverage{ros2_scope=~\"${scope}\",ros2_topic=~\"${namespace}/.+\"}, ros2_topic)",
+        "includeAll": true,
+        "label": "Topic",
+        "multi": true,
+        "name": "topic",
+        "query": {
+          "query": "label_values(ros2_topic_coverage{ros2_scope=~\"${scope}\",ros2_topic=~\"${namespace}/.+\"}, ros2_topic)",
+          "refId": "topic-values"
+        },
+        "refresh": 1,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "allValue": ".*",
+        "allowCustomValue": true,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "description": "Enter an exact forwarded logger name and press Enter. All includes every logger.",
+        "includeAll": true,
+        "label": "Logger",
+        "multi": true,
+        "name": "logger",
+        "query": "",
+        "type": "custom"
+      },
+      {
+        "allValue": ".*",
+        "allowCustomValue": false,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "description": "Exact levels. Select WARN, ERROR and FATAL for warnings and above. Only forwarded logs are searchable.",
+        "includeAll": true,
+        "label": "Severity",
+        "multi": true,
+        "name": "severity",
+        "query": "DEBUG,INFO,WARN,ERROR,FATAL,UNKNOWN",
+        "type": "custom"
+      }
+    ]
+  },
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "title": "Roskva · ROS 2 observation",
+  "uid": "ros2-observation",
+  "version": 5
 }

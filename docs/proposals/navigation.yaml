@@ -1,0 +1,21 @@
+# Roskva profile v1 for config validate, preview and observe. Enables filtered ROS logs.
+version: 1
+namespaces:
+  include: ["/robot1"]
+  exclude: ["/robot1/debug"]
+nodes:
+  include:
+    - "/robot1/nav/**"
+    - "/robot1/lidar"
+topics:
+  include:
+    - "/robot1/scan"
+    - "/robot1/nav/plan"
+    - "/robot1/nav/cmd_vel"
+  exclude: ["/robot1/**/debug/**"]
+logs:
+  enabled: true
+  min_severity: WARN
+  loggers:
+    include: ["robot1.nav.**"]
+    exclude: ["robot1.nav.diagnostics.**"]

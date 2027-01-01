@@ -74,6 +74,7 @@ class PromotionChecks:
                 (directory / name).write_text(name)
             agent = self.root / "fixture"
             agent.write_bytes(arch.encode())
+            agent.with_name("libroskva_profile.so").write_bytes(b"fixture profile")
             stage = self.root / f"stage-{arch}"
             runtime_manifest = runtime.stage(stage, agent, {
                 "system": "linux", "revision": SHA, "arch": arch, "version": self.version,
@@ -273,7 +274,7 @@ class StablePromotionTests(PromotionChecks, unittest.TestCase):
         acquired = verified_members(root, hashes)
         _, reviewed, _ = qualification.product(self.products, "amd64", SHA)
         self.assertEqual(acquired, reviewed)
-        for prefix in ("adapters/observer/", "adapters/shared/", "adapters/rclpy/", "roskva_cli/"):
+        for prefix in ("libroskva_profile.so", "adapters/observer/", "adapters/shared/", "adapters/rclpy/", "roskva_cli/"):
             files = [k for k in hashes if k.startswith(prefix) and not k.endswith("__init__.py")]
             self.assertTrue(files, prefix)
             for name in files:

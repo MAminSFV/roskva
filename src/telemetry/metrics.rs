@@ -32,7 +32,7 @@ pub(super) type Labels = Vec<(&'static str, String)>;
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 struct Series(&'static str, Labels);
 enum Reading {
-    Gauge(i64, u64, Instant),
+    Gauge(number_data_point::Value, u64, Instant),
     Count(u64),
     Histogram {
         buckets: Vec<u64>,
@@ -56,7 +56,7 @@ impl Metrics {
         };
         // Reserve these series even at capacity. Grafana's increase() needs
         // a zero sample before the first isolated loss for each reason.
-        for reason in [
+        state.reserve_health([
             "input_full",
             "producer_queue_full",
             "producer_invalid_record",
@@ -65,10 +65,14 @@ impl Metrics {
             "span_buffer_full",
             "export_failed",
             "export_partial",
-        ] {
-            state.count("ros2.collection.events", vec![("reason", reason.into())], 0);
-        }
+        ]);
         state
+    }
+
+    pub(super) fn reserve_health(&mut self, reasons: impl IntoIterator<Item = &'static str>) {
+        for reason in reasons {
+            self.count("ros2.collection.events", vec![("reason", reason.into())], 0);
+        }
     }
 
     fn slot(
@@ -88,9 +92,27 @@ impl Metrics {
     }
 
     pub(super) fn gauge(&mut self, name: &'static str, labels: Labels, value: u32) {
-        let observed = Instant::now();
-        if let Some(slot) = self.slot(name, labels, Reading::Gauge(0, 0, observed)) {
-            *slot = Reading::Gauge(value.into(), now_ns(), observed);
+        self.set_gauge(name, labels, number_data_point::Value::AsInt(value.into()));
+    }
+
+    fn set_gauge(&mut self, name: &'static str, labels: Labels, value: number_data_point::Value) {
+        let now = Instant::now();
+        if let Some(slot) = self.slot(name, labels, Reading::Gauge(value, 0, now)) {
+            *slot = Reading::Gauge(value, now_ns(), now);
+        }
+    }
+
+    pub(super) fn topic_receipt(&mut self, labels: Labels, receipt: Option<u64>) {
+        const NAME: &str = "ros2.topic.last_receipt";
+        if let Some(ns) = receipt {
+            self.set_gauge(NAME, labels, super::observation::seconds(ns));
+        } else if let Some(Reading::Gauge(_, stamp, updated)) =
+            self.series.get_mut(&Series(NAME, labels))
+        {
+            // A quiet but still observed topic retains its last known receipt.
+            // The sample time advances on actual coverage reports only.
+            *stamp = now_ns();
+            *updated = Instant::now();
         }
     }
 
@@ -154,6 +176,11 @@ impl Metrics {
                         | "producer_uncertain_delivery"
                         | "producer_queue_full"
                         | "producer_invalid_record"
+                        | "profile_available"
+                        | "profile_deferred"
+                        | "profile_log_accepted"
+                        | "profile_log_filtered"
+                        | "profile_log_unclassified"
                         | "native_capture_loss"
                         | "export_failed"
                         | "export_partial"
@@ -179,7 +206,7 @@ impl Metrics {
     pub(super) fn expire(&mut self, now: Instant) {
         self.series.retain(|_, reading| {
             !matches!(reading, Reading::Gauge(_, _, observed)
-                if now.saturating_duration_since(*observed) >= Duration::from_secs(30))
+                if now.saturating_duration_since(*observed) >= Duration::from_secs(roskva_profile::GAUGE_TTL_SECONDS))
         });
     }
 
@@ -192,7 +219,9 @@ impl Metrics {
             self.series.iter().chain(std::iter::once((&key, &overflow)))
         {
             let attributes = labels.iter().map(|(k, v)| attr(k, v)).collect();
-            let unit = if matches!(reading, Reading::Histogram { .. }) {
+            let unit = if matches!(reading, Reading::Histogram { .. })
+                || *name == "ros2.topic.last_receipt"
+            {
                 "s"
             } else {
                 "1"
@@ -215,7 +244,7 @@ impl Metrics {
                     g.data_points.push(NumberDataPoint {
                         attributes,
                         time_unix_nano: *time,
-                        value: Some(number_data_point::Value::AsInt(*value)),
+                        value: Some(*value),
                         ..Default::default()
                     });
                 }

@@ -82,7 +82,10 @@ class LicensingTests(unittest.TestCase):
     def test_debian_installs_copyright_and_maintainer(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "root"
-            runtime.stage(root / "usr/lib/roskva", ROOT / "roskva", {})
+            agent = Path(tmp) / "roskva-agent"
+            agent.write_bytes(b"fixture agent")
+            agent.with_name("libroskva_profile.so").write_bytes(b"fixture profile")
+            runtime.stage(root / "usr/lib/roskva", agent, {"system": "linux"})
             with patch("subprocess.check_output", return_value="arm64"), patch("subprocess.run"):
                 runtime.debian(root, Path(tmp) / "test.deb", "arm64", 1700000000)
             self.assertIn(f"Maintainer: {OWNER} <{CONTACT}", (root / "DEBIAN/control").read_text())
